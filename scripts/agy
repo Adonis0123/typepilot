@@ -1,0 +1,5 @@
+#!/bin/sh
+# Project-local model selection. Leave the user's other workspaces unchanged.
+set -eu
+cd "$(dirname "$0")/.."
+exec agy --model gemini-4-carbon-high "$@"

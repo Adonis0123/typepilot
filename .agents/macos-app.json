@@ -1,0 +1,81 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Adonis0123/macos-app-kit/main/schemas/macos-app.v1.schema.json",
+  "version": 1,
+  "app": {
+    "name": "TypePilot",
+    "bundleId": "app.typepilot.core",
+    "minMacOS": "14.0",
+    "archs": ["arm64"],
+    "infoPlist": "Resources/Info.plist",
+    "resourcesDir": "Resources",
+    "icon": "target/TypePilot.icns",
+    "repository": "Adonis0123/typepilot"
+  },
+  "build": {
+    "adapter": "cargo",
+    "packageDir": ".",
+    "cargo": {
+      "workspace": true,
+      "locked": true,
+      "profile": "release",
+      "remapPathPrefixes": true
+    },
+    "preBuildCommands": [
+      ["python3", "scripts/prepare-macos.py"]
+    ],
+    "mainExecutable": {
+      "name": "typepilot",
+      "source": "target/release/typepilot",
+      "bundleSubdir": "MacOS",
+      "communityDisableLibraryValidation": true
+    },
+    "nestedApps": [
+      {
+        "name": "TypePilotPanel",
+        "bundleId": "app.typepilot.panel",
+        "bundleSubdir": "Helpers",
+        "displayName": "TypePilot",
+        "lsuiElement": false,
+        "lifecycle": "onDemand",
+        "icon": "target/TypePilot.icns",
+        "executable": {
+          "name": "typepilot-panel",
+          "source": "target/release/typepilot-panel"
+        }
+      }
+    ],
+    "frameworks": [
+      "build/Sparkle.noindex/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
+    ],
+    "licenses": [
+      { "source": "LICENSE", "dest": "TypePilot.txt" },
+      { "source": "vendor/MacIMEKitC/LICENSE", "dest": "MacIMEKitC.txt" },
+      { "source": "vendor/MacIMEKitC/README.md", "dest": "MacIMEKitC-SOURCE.md" },
+      { "source": "build/Sparkle.noindex/LICENSE", "dest": "Sparkle.txt" }
+    ]
+  },
+  "signing": {
+    "defaultIdentity": "TypePilot Self-Signed Code Signing",
+    "envPrefix": "TYPEPILOT",
+    "communityDisableLibraryValidation": false,
+    "rejectLeakedPaths": true
+  },
+  "permissions": [
+    {
+      "name": "Accessibility",
+      "tccService": "kTCCServiceAccessibility",
+      "optional": true,
+      "appliesTo": "main",
+      "featureCondition": "Only needed for separate Chrome address bar and web page rules."
+    }
+  ],
+  "preview": { "enabled": false },
+  "updates": {
+    "enabled": true,
+    "sparkleBinDir": "build/Sparkle.noindex/bin"
+  },
+  "packaging": {
+    "dmg": { "includeOfflineGuide": true },
+    "homebrewCask": { "enabled": false }
+  }
+}
