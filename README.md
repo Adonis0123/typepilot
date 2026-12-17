@@ -15,29 +15,41 @@ The interface is in Simplified Chinese. A fresh installation starts without pres
 
 ### Install and start at sign-in
 
-1. Download the installer and its [SHA-256 checksum](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.2.0/TypePilot-win-Setup.exe.sha256). Open PowerShell in the download folder and run `Get-FileHash .\TypePilot-win-Setup.exe`. Compare the hashes ignoring letter case. Stop if they differ. This preview is self-signed, so Windows may show a SmartScreen warning. You do not need to install a root certificate.
-2. Double-click `TypePilot-win-Setup.exe`. To start the tray app silently each time you sign in, select **登录 Windows 时自动在后台启动**. This is off on a fresh install. You can manage it later under **Settings → Apps → Startup**.
-3. Choose **立即安装**. Setup installs TypePilot to `%LOCALAPPDATA%\Programs\TypePilot` for your account without administrator rights. By default it opens settings and adds a desktop shortcut. You can always reopen TypePilot from Start.
+Download the [installer](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.2.0/TypePilot-win-Setup.exe) and its [SHA-256 checksum](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.2.0/TypePilot-win-Setup.exe.sha256). Open PowerShell in the download folder and run this command.
+
+```powershell
+Get-FileHash .\TypePilot-win-Setup.exe
+```
+
+Compare the hash with the checksum file, ignoring letter case. Stop if they differ. The preview is self-signed, so Windows may show a SmartScreen warning. You do not need to install a root certificate.
+
+1. Double-click `TypePilot-win-Setup.exe`.
+2. To start TypePilot in the background when you sign in, select the **middle checkbox**. It is off by default. The first checkbox adds a desktop shortcut. The last opens settings after installation.
+3. At the bottom of the installer, click the **left button** to install TypePilot for your account. No administrator rights are required.
+
+TypePilot installs in `%LOCALAPPDATA%\Programs\TypePilot`. You can reopen it from Start and manage sign-in under **Settings → Apps → Startup**.
 
 Run the installer again to update or repair. It preserves your rules, statistics, desktop shortcut preference and sign-in choice. Uninstall through **Installed apps**. Removing saved data is optional.
 
 ### Try Chrome with Microsoft Pinyin
 
-1. Open **应用规则** (app rules). If Chrome is missing, use **添加应用** and search for `chrome.exe`.
-2. Next to **地址栏** (address bar), select **用英文**. Next to **网页** (web page), select **用中文**.
-3. Press `Ctrl+L` in Chrome, then type `ni` and a space without pressing Enter. The letters should stay in English. Repeat in a blank page text field to try Chinese input.
+1. Open TypePilot and select the **grid icon** in the sidebar. Find **Google Chrome**. If it is missing, click **+** at the top right and search for `chrome.exe`.
+2. Under Chrome, click the button beside the **magnifying glass** to use English in the address bar.
+3. Click the button that appears beside the **globe** to use Chinese on web pages.
 
-If a shortcut is missing, use the input source menu on the right of that row. Choose the Microsoft Pinyin entry ending in **英文** for the address bar or **中文** for web pages.
+If a button is missing, open the menu on the right of that row. Of the two Microsoft Pinyin entries, the **first** enables Chinese and the **second** enables English.
 
-If you set only the address bar, the page follows the app rule, global setting or remembered choice, in that order. A remembered English choice can keep the page in English. With none of these, TypePilot restores the previous mode when you return to the page in the same window. Set both regions to **跟随应用** to turn off separate rules.
+**Test the result.** In Chrome, press `Ctrl+L` and type `ni` followed by a space. The letters should stay in English. Without pressing Enter, click an empty text field on a web page and repeat. Microsoft Pinyin should now produce Chinese text.
+
+If you set only the address bar, the page follows the app rule, global setting or remembered choice, in that order. If TypePilot remembers English for Chrome, web pages may stay in English too. With none of these, TypePilot restores the previous mode when you return to the page in the same window. To turn off both rules, choose the first option in each row’s menu. Both rows will follow the app rule.
 
 Chrome support is experimental. TypePilot uses Windows UI Automation to identify the focused control while Chrome is in front. We tested Microsoft Pinyin and the US keyboard on Windows 11 24H2. Other input methods remain unverified.
 
 ### Updates
 
-Choose **检查更新…** from the tray to check now. TypePilot verifies the update signature and installer checksum before asking you to install it. You can check manually even if TypePilot checked automatically today.
+Right-click the TypePilot tray icon. The two items above the final separator control updates. Choose the first to check now. TypePilot verifies the update signature and installer checksum before asking you to install it. You can check manually even if TypePilot checked automatically today.
 
-**自动更新** is off by default. Once enabled, it checks on background starts after first use, such as at sign-in. It also checks when the PC wakes while TypePilot is running. Automatic checks run at most once every 24 hours. Opening settings from Start or the desktop does not trigger a check.
+The second item turns on **automatic updates**, which are off by default. Once enabled, TypePilot checks on subsequent background starts, such as at sign-in. It also checks when the PC wakes while TypePilot is running. Automatic checks run at most once every 24 hours. Opening settings from Start or the desktop does not trigger a check.
 
 TypePilot skips automatic installation if settings are open. Otherwise, verified updates install automatically and restart TypePilot with your settings intact.
 
@@ -51,7 +63,7 @@ If macOS cannot verify the developer, review [Apple’s guidance](https://suppor
 
 The screenshot uses sample data. Open `TypePilot.app` to see settings on first launch.
 
-Chrome address bar and web page rules are optional and experimental. Assigning either requires Accessibility access for the main app. Without access, TypePilot uses the app rule. If it cannot identify the region after access is granted, it leaves the current source unchanged. Set both regions to **跟随应用** to stop inspecting Chrome controls.
+Chrome address bar and web page rules are optional and experimental. Assigning either requires Accessibility access for the main app. Without access, TypePilot uses the app rule. If it cannot identify the region after access is granted, it leaves the current source unchanged. Choose the first option in both Chrome menus to follow the app rule and stop inspecting Chrome controls.
 
 Switching pauses during secure input. Pinyin switching relies on private macOS interfaces. If the request cannot be sent, a temporary window may briefly take focus. Consider ignoring launcher apps.
 
@@ -59,7 +71,7 @@ Switching pauses during secure input. Pinyin switching relies on private macOS i
 
 Community builds use [Sparkle](https://github.com/sparkle-project/Sparkle) with [GitHub Releases](https://github.com/Adonis0123/typepilot/releases). By default, the menu bar app checks daily, downloads in the background and installs on quit. Closing settings alone leaves the app running.
 
-- Select **检查更新…** to check now. **自动更新** shows the installed version and last check time.
+- Open the TypePilot menu in the menu bar. In the group just above the quit command, the first item checks for updates. The submenu below it shows the installed version and last check time.
 - Automatic downloads can be turned off independently. Disabling scheduled checks also turns off downloads. Re-enabling checks leaves downloads off until you select them again.
 - Move the app out of the disk image into Applications before launching. TypePilot verifies both the feed and update archive. A rejected update leaves the existing version installed.
 
@@ -67,15 +79,19 @@ Ad-hoc previews have no update subscription.
 
 ## App rules and statistics
 
-1. Choose **打开 TypePilot…** from the system tray on Windows or the menu bar on macOS.
-2. Under **应用规则**, choose an input source next to an app. Microsoft Pinyin on Windows offers separate Chinese and English modes. Changes are saved immediately.
+1. On Windows, click the TypePilot tray icon. On macOS, open the TypePilot menu in the menu bar and choose the item with the `⌘,` shortcut.
+2. Select the **grid icon** in the sidebar to open app rules. Use the menu next to an app to choose its input source. Microsoft Pinyin on Windows offers separate Chinese and English modes. Changes are saved immediately.
 3. Switch away and back, then type the first character. You can still switch manually while using the app.
 
-Choose **添加应用** to search by app name or, on Windows, by executable name such as `notepad.exe`. You can also choose an app from disk. Cancelling leaves the rules unchanged. The sidebar switch pauses or resumes switching. Closing settings leaves TypePilot running in the background. Choose **退出 TypePilot** to quit.
+Click **+** at the top right to search by app name or, on Windows, by executable name such as `notepad.exe`. You can also choose an app from disk. Cancelling leaves the rules unchanged.
 
-Automatic memory leaves an unfamiliar app alone. When you change the input source manually and leave the app, TypePilot remembers that choice. If the system removes that source, choose a new one manually. You can also set a fixed global source, override it per app, select **跟随全局** to remove an override, or select **忽略此应用** to leave an app alone.
+Use the toggle at the bottom of the sidebar to pause or resume automatic switching. Closing settings leaves TypePilot running in the background. To quit, open the TypePilot menu in the system tray or menu bar and choose the last item.
 
-**切换统计** (statistics) shows a seven-day trend, today's totals and all-time totals. Returning to the original source within five seconds counts as a correction. Estimated time saved is confirmed switches minus corrections, multiplied by the adjustable cost per switch (default 1.6 seconds). A system-reported switch does not prove that the first character was correct. TypePilot does not read what you type.
+By default, TypePilot leaves an unfamiliar app alone. If you change the input source manually, TypePilot remembers your choice when you leave the app. If the system removes that source, choose a new one manually.
+
+You can set a fixed global source and override it per app. In an app’s menu, the first option restores the global setting. The last option tells TypePilot to ignore that app.
+
+Select the **bar chart** in the sidebar to see the seven-day trend, today’s totals and all-time totals. Switching back to the original source within five seconds counts as a correction. Estimated time saved is confirmed switches minus corrections, multiplied by the adjustable cost per switch (default 1.6 seconds). A system-reported switch does not prove that the first character was correct. TypePilot does not read what you type.
 
 ## Source and build
 
@@ -105,7 +121,7 @@ scripts/verify.sh
 scripts/package.sh
 ```
 
-The local build creates `target/TypePilot.app` and `target/TypePilot-macOS.zip`. By default the ad-hoc bundle IDs end in `.adhoc`. Set `TYPEPILOT_SIGN_IDENTITY` for a fixed local signing identity. Both local builds omit Sparkle. See [community release checks](docs/acceptance.md#社区版发布前检查) for the distribution build.
+The local build creates `target/TypePilot.app` and `target/TypePilot-macOS.zip`. By default the ad-hoc bundle IDs end in `.adhoc`. Set `TYPEPILOT_SIGN_IDENTITY` for a fixed local signing identity. Both local builds omit Sparkle. See [community release checks](docs/acceptance.md#%E7%A4%BE%E5%8C%BA%E7%89%88%E5%8F%91%E5%B8%83%E5%89%8D%E6%A3%80%E6%9F%A5) for the distribution build.
 
 See the [macOS test record](docs/acceptance.md) and the [Windows preview notes](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.2.0) for real typing tests.
 
