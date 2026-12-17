@@ -780,7 +780,7 @@ pub fn signal_panel_quit() {
     }
 }
 
-fn spawn_sibling(exe_name: &str, args: &[&str]) -> Option<std::process::Child> {
+pub(crate) fn spawn_sibling(exe_name: &str, args: &[&str]) -> Option<std::process::Child> {
     let target = env::current_exe().ok()?.parent()?.join(exe_name);
     Command::new(target)
         .args(args)
@@ -807,8 +807,20 @@ pub fn start_core() -> bool {
 }
 
 pub fn open_typing_settings() {
+    open_uri("ms-settings:typing");
+}
+
+pub fn open_startup_settings() -> bool {
+    open_uri("ms-settings:startupapps")
+}
+
+pub fn open_releases() -> bool {
+    open_uri("https://github.com/Adonis0123/typepilot/releases")
+}
+
+fn open_uri(target: &str) -> bool {
     let op = to_wide_null("open");
-    let uri = to_wide_null("ms-settings:typing");
+    let uri = to_wide_null(target);
     unsafe {
         ShellExecuteW(
             0,
@@ -817,7 +829,7 @@ pub fn open_typing_settings() {
             ptr::null(),
             ptr::null(),
             SW_SHOWNORMAL,
-        );
+        ) > 32
     }
 }
 

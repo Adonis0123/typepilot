@@ -34,16 +34,13 @@ pub(crate) struct Paths {
 
 impl Paths {
     pub(crate) fn current() -> io::Result<Self> {
-        let folder = |id: &Guid| {
-            shell::known_folder_path(id)
-                .ok_or_else(|| io::Error::other("无法读取 Windows 用户目录。请登录后重试。"))
-        };
-        let local = folder(&FOLDERID_LOCAL_APP_DATA)?;
+        use win_common::paths;
+        let local = paths::local_app_data()?;
         Ok(Self {
             programs: local.join("Programs"),
             data: local.join("TypePilot"),
-            start: folder(&FOLDERID_PROGRAMS)?.join("TypePilot.lnk"),
-            desktop: folder(&FOLDERID_DESKTOP)?.join("TypePilot.lnk"),
+            start: paths::start_menu_programs()?.join("TypePilot.lnk"),
+            desktop: paths::desktop()?.join("TypePilot.lnk"),
             hive: HKEY_CURRENT_USER,
         })
     }
@@ -63,7 +60,7 @@ impl Paths {
         }
         Ok(Some(Choices {
             desktop: files::regular_file(&self.desktop)?,
-            autostart: registry::autostart(self.hive)?,
+            autostart: registry::autostart(self.hive, &dir)?,
         }))
     }
 }
@@ -284,7 +281,7 @@ fn apply(paths: &Paths, opts: &SetupOptions) -> io::Result<()> {
         }
         batch.apply()?;
         if opts.uninstall {
-            reg.uninstall()?;
+            reg.uninstall(&dir)?;
             let exe = env::current_exe()?;
             let uninstaller = dir.join("uninstall.exe");
             if files::same_program(&exe, &uninstaller)

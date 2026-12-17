@@ -17,6 +17,7 @@ serde_json.workspace = true
 sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
+typepilot-win-common.workspace = true
 windows-sys = { version = "0.61.2", features = [
     "Win32_Networking_WinHttp",
     "Win32_Storage_FileSystem",

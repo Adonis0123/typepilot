@@ -1885,14 +1885,14 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "typepilot-win-common"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "pilot",
 ]
 
 [[package]]
 name = "typepilot-windows-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "pilot",
  "typepilot-win-common",
@@ -1900,19 +1900,20 @@ dependencies = [
 
 [[package]]
 name = "typepilot-windows-installer"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ed25519-dalek",
  "miniz_oxide 0.8.9",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "typepilot-win-common",
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "typepilot-windows-panel"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "nsh-base",
  "nsh-core",

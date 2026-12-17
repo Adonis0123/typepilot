@@ -330,7 +330,7 @@ fn build_target_choices(
 
 pub struct TrayMenuContext<'a> {
     pub paused: bool,
-    pub automatic_updates: bool,
+    pub automatic_updates: Option<bool>,
     pub rules_ok: bool,
     pub state_issue: bool,
     pub recent_app: Option<(&'a str, &'a str, Option<&'a Rule>)>,
@@ -429,8 +429,15 @@ pub fn show_tray_popup(hwnd: HWND, ctx: TrayMenuContext<'_>) -> Option<MenuActio
         AppendMenuW(menu, MF_SEPARATOR, 0, ptr::null());
         let check = to_wide_null("检查更新…");
         AppendMenuW(menu, MF_STRING, CMD_CHECK_UPDATES, check.as_ptr());
-        let auto = to_wide_null("自动更新");
-        let flags = if ctx.automatic_updates { MF_CHECKED } else { 0 };
+        let (label, flags) = match ctx.automatic_updates {
+            Some(true) => ("自动更新", MF_CHECKED),
+            Some(false) => ("自动更新", 0),
+            None => (
+                "无法读取自动更新状态，请在设置中重试",
+                MF_GRAYED | MF_DISABLED,
+            ),
+        };
+        let auto = to_wide_null(label);
         AppendMenuW(menu, MF_STRING | flags, CMD_AUTO_UPDATE, auto.as_ptr());
         AppendMenuW(menu, MF_SEPARATOR, 0, ptr::null());
         let quit_w = to_wide_null("退出 TypePilot");
@@ -463,7 +470,9 @@ pub fn show_tray_popup(hwnd: HWND, ctx: TrayMenuContext<'_>) -> Option<MenuActio
         CMD_OPEN_PANEL => Some(MenuAction::OpenPanel),
         CMD_TOGGLE_PAUSE => Some(MenuAction::TogglePause),
         CMD_CHECK_UPDATES => Some(MenuAction::CheckUpdates),
-        CMD_AUTO_UPDATE => Some(MenuAction::SetAutoUpdate(!ctx.automatic_updates)),
+        CMD_AUTO_UPDATE => ctx
+            .automatic_updates
+            .map(|enabled| MenuAction::SetAutoUpdate(!enabled)),
         CMD_QUIT => Some(MenuAction::Quit),
         CMD_APP_FOLLOW => ctx.recent_app.map(|(id, _, _)| MenuAction::SetAppRule {
             app_id: id.to_owned(),

@@ -39,7 +39,7 @@ mod resident {
     use win_common::{
         CORE_MUTEX_NAME, WindowTarget, app_name, exe_basename_lower, launch_sibling_exe,
         query_process_exe_path, reset_panel_quit_event, resolve_foreground_target,
-        signal_panel_quit, watch_directory,
+        signal_panel_quit, updates::Request as UpdateRequest, watch_directory,
     };
 
     const HIDDEN_CLASS_NAME: &str = "TypePilotResidentHiddenWindow";
@@ -56,7 +56,7 @@ mod resident {
 
     struct TraySnapshot {
         paused: bool,
-        automatic_updates: bool,
+        automatic_updates: Option<bool>,
         rules_ok: bool,
         state_issue: bool,
         recent: Option<(String, String, Option<pilot::Rule>)>,
@@ -82,20 +82,20 @@ mod resident {
     }
 
     impl ResidentApp {
-        fn automatic_updates(&self) -> bool {
-            self.dir.join("updates").join("enabled").is_file()
+        fn automatic_updates(&self) -> Option<bool> {
+            win_common::updates::configured().ok()
         }
 
         fn update_on_wake(&self) {
-            if !self.shutting_down && self.automatic_updates() {
+            if !self.shutting_down && self.automatic_updates() == Some(true) {
                 // Only a startup or resume event may launch the helper.
                 // The helper enforces the daily limit across restarts.
-                launch_sibling_exe("uninstall.exe", &["--auto-update"]);
+                let _ = UpdateRequest::Automatic.launch();
             }
         }
 
-        fn request_update(&self, flag: &str) {
-            if !launch_sibling_exe("uninstall.exe", &[flag]) {
+        fn request_update(&self, request: UpdateRequest) {
+            if request.launch().is_none() {
                 let _ = std::thread::Builder::new().spawn(|| unsafe {
                     MessageBoxW(
                         0,
@@ -361,15 +361,11 @@ mod resident {
                     false
                 }
                 MenuAction::CheckUpdates => {
-                    self.request_update("--check-updates");
+                    self.request_update(UpdateRequest::Check);
                     false
                 }
                 MenuAction::SetAutoUpdate(enabled) => {
-                    self.request_update(if enabled {
-                        "--enable-updates"
-                    } else {
-                        "--disable-updates"
-                    });
+                    self.request_update(UpdateRequest::SetEnabled(enabled));
                     false
                 }
                 MenuAction::SetAppRule { app_id, key } => {
@@ -793,7 +789,10 @@ mod resident {
             shutting_down: false,
         };
         app.reload_files();
-        if !want_open_panel && !first_run && setup_pid.is_none() {
+        // A background install may have no rules or first-panel marker even
+        // after the user opted into updates via the tray.
+        let open_panel = want_open_panel || (first_run && !suppress_first_panel);
+        if !open_panel && setup_pid.is_none() {
             app.update_on_wake();
         }
 
@@ -831,9 +830,7 @@ mod resident {
 
         // Do not open a panel that could keep the new files locked during rollback.
         if setup_pid.is_none_or(|pid| fg_hook != 0 && desk_hook != 0 && acknowledge_startup(pid)) {
-            if (want_open_panel || (first_run && !suppress_first_panel))
-                && wake_or_launch_panel(true, background_panel || !want_open_panel)
-            {
+            if open_panel && wake_or_launch_panel(true, background_panel || !want_open_panel) {
                 let _ = File::create_new(dir.join("started"));
             }
             let mut msg = Msg::default();

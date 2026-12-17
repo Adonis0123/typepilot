@@ -21,7 +21,8 @@ use std::{
 };
 
 const DEADLINE: Duration = Duration::from_secs(90);
-const MARKER: &[u8] = b"TypePilot automatic updates v1\n";
+use win_common::updates::MARKER;
+pub(crate) use win_common::updates::enabled;
 
 pub(super) enum Download {
     Canceled,
@@ -55,16 +56,6 @@ fn store(path: &Path, bytes: &[u8]) -> io::Result<()> {
     batch.apply()?;
     batch.commit();
     Ok(())
-}
-
-pub(crate) fn enabled(data: &Path) -> io::Result<bool> {
-    let dir = data.join("updates");
-    files::check_directory(data)?;
-    files::check_directory(&dir)?;
-    Ok(read_small(&dir.join("enabled"))?
-        .as_deref()
-        .map(str::as_bytes)
-        == Some(MARKER))
 }
 
 fn download(current: Version) -> io::Result<Download> {

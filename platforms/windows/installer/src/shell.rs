@@ -3,27 +3,9 @@ use std::{
     ffi::{OsString, c_void},
     io,
     os::windows::ffi::OsStringExt,
-    path::{Path, PathBuf},
+    path::Path,
     ptr,
 };
-pub fn known_folder_path(folder_id: &Guid) -> Option<PathBuf> {
-    let mut raw: *mut u16 = ptr::null_mut();
-    let hr = unsafe { SHGetKnownFolderPath(folder_id, 0, 0, &mut raw) };
-    if hr < 0 || raw.is_null() {
-        return None;
-    }
-    let mut len = 0usize;
-    unsafe {
-        while *raw.add(len) != 0 {
-            len += 1;
-        }
-        let slice = std::slice::from_raw_parts(raw, len);
-        let os = OsString::from_wide(slice);
-        CoTaskMemFree(raw.cast::<c_void>());
-        Some(PathBuf::from(os))
-    }
-}
-
 fn check(hr: HRESULT, operation: &str) -> io::Result<()> {
     if hr < 0 {
         Err(io::Error::other(format!(

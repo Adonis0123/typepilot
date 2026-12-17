@@ -1,4 +1,4 @@
-//! Shared zero-dependency Windows system bridge for TypePilot (`core` and `panel`).
+//! Windows system bridge shared by the resident core, panel and installer.
 
 pub mod icon_png;
 
@@ -10,6 +10,12 @@ mod ffi;
 mod ime;
 #[cfg(any(windows, test))]
 mod layout;
+#[cfg(windows)]
+pub mod paths;
+#[cfg(windows)]
+pub mod registry;
+#[cfg(windows)]
+pub mod updates;
 #[cfg(windows)]
 pub use layout::is_microsoft_pinyin;
 
@@ -30,8 +36,9 @@ pub struct WindowTarget {
 pub use apps::{
     app_name, apply_app_icon_to_process_windows, apply_app_window_icon, current_week_labels,
     extract_exe_icon_data_uri, is_core_running, launch_sibling_exe, list_running_apps,
-    open_typing_settings, pick_exe_dialog, reset_panel_quit_event, resolve_app_catalog,
-    signal_panel_quit, start_core, today_iso, wait_for_panel_quit, watch_directory,
+    open_releases, open_startup_settings, open_typing_settings, pick_exe_dialog,
+    reset_panel_quit_event, resolve_app_catalog, signal_panel_quit, start_core, today_iso,
+    wait_for_panel_quit, watch_directory,
 };
 
 #[cfg(windows)]

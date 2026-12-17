@@ -6,7 +6,7 @@ TypePilot 会记住每个应用的输入法。回到应用时，自动切回上�
 
 | 系统 | 下载 | 版本说明与 SHA-256 校验值 | 源码 |
 | --- | --- | --- | --- |
-| Windows 11 x64 | [TypePilot-win-Setup.exe](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.2.0/TypePilot-win-Setup.exe) | [0.2.0 社区预览版](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.2.0) | [Windows 源码](platforms/windows/) |
+| Windows 11 x64 | [TypePilot-win-Setup.exe](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe) | [0.3.0 社区预览版](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.3.0) | [Windows 源码](platforms/windows/) |
 | macOS 14 及以上，Apple 芯片 | [TypePilot.dmg](https://github.com/Adonis0123/typepilot/releases/latest/download/TypePilot.dmg) | [macOS 最新版](https://github.com/Adonis0123/typepilot/releases/latest) | [常驻程序](crates/core/) · [设置面板](crates/panel/) |
 
 界面为简体中文。首次安装没有预设规则。切换输入法无需联网，也不用装浏览器扩展。
@@ -15,7 +15,7 @@ TypePilot 会记住每个应用的输入法。回到应用时，自动切回上�
 
 ### 安装与登录自启
 
-下载[安装包](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.2.0/TypePilot-win-Setup.exe)和 [SHA-256 校验文件](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.2.0/TypePilot-win-Setup.exe.sha256)。在下载目录打开 PowerShell，运行以下命令。
+下载[安装包](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe)和 [SHA-256 校验文件](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe.sha256)。在下载目录打开 PowerShell，运行以下命令。
 
 ```powershell
 Get-FileHash .\TypePilot-win-Setup.exe
@@ -27,7 +27,7 @@ Get-FileHash .\TypePilot-win-Setup.exe
 2. 如需登录自启，勾选中间的「登录 Windows 时自动在后台启动」。首次安装默认关闭。第一项控制桌面快捷方式，第三项控制安装后是否打开设置。
 3. 点底部两个按钮中靠左的「立即安装」。程序只为当前用户安装，无需管理员权限。
 
-安装目录为 `%LOCALAPPDATA%\Programs\TypePilot`。以后可以从开始菜单打开，也可在「设置 → 应用 → 启动」中管理登录自启。
+安装目录为 `%LOCALAPPDATA%\Programs\TypePilot`。以后可以从开始菜单打开 TypePilot，在左侧「设置」里切换「开机自启」。如果 Windows 已禁用启动项，点这一行的「打开启动设置」，在系统的「启动应用」里开启 TypePilot。
 
 再次运行安装包可以更新或修复。已有规则、统计、桌面快捷方式和登录启动选择都会保留。可在「已安装的应用」中卸载。卸载时可另选清除数据。
 
@@ -47,11 +47,11 @@ Chrome 分区属于实验功能。Chrome 位于前台时，TypePilot 通过 Wind
 
 ### 更新
 
-右键点击 TypePilot 托盘图标。最后一条分隔线上方有两个更新选项，点第一项「检查更新…」即可手动检查。TypePilot 会验证更新签名和安装包校验值，等你确认后再安装。当天已经自动检查过，也能手动检查。
+点左侧「设置」，就能看到当前版本和 Windows 社区预览版标记。点版本右侧的「检查更新」可立即检查。TypePilot 会验证更新签名和安装包校验值，等你确认后再安装。
 
-第二项「自动更新」默认关闭。开启后，TypePilot 会在后台启动时检查更新，例如登录自启时。首次运行和安装器启动程序时除外。电脑唤醒时，正在运行的 TypePilot 也会检查。自动检查每 24 小时最多一次。从桌面或开始菜单打开设置不会触发检查。
+「自动更新」默认关闭。确认开启后，TypePilot 会在登录等后台启动时或电脑唤醒时检查更新，每 24 小时最多一次。打开设置面板不会触发检查。
 
-设置面板开着时，程序会跳过本次自动安装。面板关闭时，验证通过的更新会自动安装并重启 TypePilot，保留已有设置。
+新版通过验证后会自动安装并重启 TypePilot，保留已有设置。设置面板开着时会跳过本次自动安装。你随时可以手动检查。右键点托盘图标也能找到这两个更新选项。
 
 ## macOS
 
@@ -101,7 +101,7 @@ Chrome 的地址栏和网页是可选的实验功能。把区域改回「跟随�
 
 ### Windows
 
-[常驻程序](platforms/windows/core/) · [Chrome 识别](platforms/windows/core/src/chrome.rs) · [设置面板](platforms/windows/panel/) · [安装与更新](platforms/windows/installer/) · [Windows 0.2.0 发布源码](https://github.com/Adonis0123/typepilot/tree/windows-v0.2.0/platforms/windows)
+[常驻程序](platforms/windows/core/) · [Chrome 识别](platforms/windows/core/src/chrome.rs) · [设置面板](platforms/windows/panel/) · [安装与更新](platforms/windows/installer/) · [Windows 0.3.0 发布源码](https://github.com/Adonis0123/typepilot/tree/windows-v0.3.0/platforms/windows)
 
 在 Linux、WSL2 或 macOS 上准备 rustup、Zig 和 Python 3。在仓库根目录运行以下命令。
 
@@ -125,7 +125,7 @@ scripts/package.sh
 
 构建结果为 `target/TypePilot.app` 和 `target/TypePilot-macOS.zip`。本地构建默认使用临时签名，应用标识带 `.adhoc`。也可以通过 `TYPEPILOT_SIGN_IDENTITY` 指定固定本地签名身份。两种构建都不包含更新组件。社区版请参阅[发布前检查](docs/acceptance.md#社区版发布前检查)。
 
-实际键入测试见 [macOS 验收记录](docs/acceptance.md)和 [Windows 预览版说明](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.2.0)。
+实际键入测试见 [macOS 验收记录](docs/acceptance.md)和 [Windows 预览版说明](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.3.0)。
 
 ## 本机数据
 

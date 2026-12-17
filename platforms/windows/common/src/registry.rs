@@ -1,10 +1,16 @@
 //! Change only TypePilot-owned values. Keep the original type and bytes so
 //! failure halfway through registration can restore the user's exact settings.
-use crate::{ffi::*, install::APP_VERSION, to_wide_null};
-use std::{io, path::Path, ptr};
+use crate::ffi::*;
+use std::{
+    env, io,
+    path::{Path, PathBuf},
+    ptr,
+};
 
+const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const UNINSTALL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\TypePilot";
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 const APP_ID: &str = r"Software\Classes\AppUserModelId\app.typepilot.panel";
 const NOT_FOUND: i32 = 2;
 
@@ -144,10 +150,87 @@ pub fn matches_install(root: HKEY, dir: &Path, version: &str) -> io::Result<bool
         && key.read("InstallLocation")? == Some(Value::string(&dir.to_string_lossy())))
 }
 
-pub fn autostart(root: HKEY) -> io::Result<bool> {
+fn command(dir: &Path) -> Value {
+    Value::string(&format!(
+        "\"{}\" --no-first-panel",
+        dir.join("typepilot.exe").display()
+    ))
+}
+
+fn run_value(root: HKEY) -> io::Result<Option<Value>> {
     match Key::open(root, RUN, false)? {
-        Some(key) => Ok(key.read("TypePilot")?.is_some()),
-        None => Ok(false),
+        Some(key) => key.read("TypePilot"),
+        None => Ok(None),
+    }
+}
+
+// Setup preserves the registered preference even when Windows has disabled it.
+pub fn autostart(root: HKEY, dir: &Path) -> io::Result<bool> {
+    Ok(run_value(root)? == Some(command(dir)))
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Startup {
+    Off,
+    On,
+    Blocked,
+    Conflict,
+    Unknown,
+}
+
+fn startup(root: HKEY, dir: &Path) -> io::Result<Startup> {
+    let Some(value) = run_value(root)? else {
+        return Ok(Startup::Off);
+    };
+    if value != command(dir) {
+        return Ok(Startup::Conflict);
+    }
+    // StartupApproved is maintained by Windows. Only interpret known states.
+    if let Some(key) = Key::open(root, APPROVED, false)?
+        && let Some(v) = key.read("TypePilot")?
+    {
+        return Ok(match (v.kind, v.bytes.as_slice()) {
+            (REG_BINARY, [2 | 6, 0, 0, 0, ..]) if v.bytes.len() == 12 => Startup::On,
+            (REG_BINARY, [3 | 7, 0, 0, 0, ..]) if v.bytes.len() == 12 => Startup::Blocked,
+            _ => Startup::Unknown,
+        });
+    }
+    Ok(Startup::On)
+}
+
+pub struct Installation(PathBuf);
+
+impl Installation {
+    pub fn current() -> io::Result<Self> {
+        // A shortcut may launch the panel through a short (8.3) path. Compare
+        // the actual directories, then use setup's spelling for the Run value.
+        let dir = crate::paths::local_app_data()?
+            .join("Programs")
+            .join("TypePilot");
+        let mut current = env::current_exe()?;
+        current.pop();
+        if !dir.join("typepilot.exe").is_file()
+            || current.canonicalize()? != dir.canonicalize()?
+            || !matches_install(HKEY_CURRENT_USER, &dir, APP_VERSION)?
+        {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        Ok(Self(dir))
+    }
+
+    pub fn startup(&self) -> io::Result<Startup> {
+        startup(HKEY_CURRENT_USER, &self.0)
+    }
+
+    pub fn set_startup(&self, on: bool) -> io::Result<()> {
+        if !matches!(self.startup()?, Startup::Off | Startup::On) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        Registration::new(HKEY_CURRENT_USER).set_startup(&self.0, on)
+    }
+
+    pub fn updater_available(&self) -> bool {
+        self.0.join("uninstall.exe").is_file()
     }
 }
 
@@ -204,6 +287,16 @@ impl Registration {
         name: &'static str,
         value: Option<Value>,
     ) -> io::Result<()> {
+        self.edit_owned(path, name, value, None)
+    }
+
+    fn edit_owned(
+        &mut self,
+        path: &'static str,
+        name: &'static str,
+        value: Option<Value>,
+        expected: Option<&Value>,
+    ) -> io::Result<()> {
         let (key, created) = if value.is_some() {
             Key::create(self.root, path)?
         } else {
@@ -213,6 +306,11 @@ impl Registration {
             (key, false)
         };
         let old = key.read(name)?;
+        if let (Some(previous), Some(expected)) = (&old, expected)
+            && previous != expected
+        {
+            return Err(io::Error::other("登录启动项已被其他程序占用。"));
+        }
         if old != value {
             self.edits.push(Edit {
                 path,
@@ -223,6 +321,14 @@ impl Registration {
             key.set(name, value.as_ref())?;
         }
         Ok(())
+    }
+
+    fn set_startup(&mut self, dir: &Path, on: bool) -> io::Result<()> {
+        let expected = command(dir);
+        if on && expected.bytes.len() > (260 + 1) * 2 {
+            return Err(io::Error::other("登录启动命令过长。"));
+        }
+        self.edit_owned(RUN, "TypePilot", on.then(|| command(dir)), Some(&expected))
     }
 
     pub fn install(&mut self, dir: &Path, size_kb: u32, autostart: Option<bool>) -> io::Result<()> {
@@ -255,17 +361,15 @@ impl Registration {
             Some(Value::string(&icon.to_string_lossy())),
         )?;
         if let Some(on) = autostart {
-            let command = format!(
-                "\"{}\" --no-first-panel",
-                dir.join("typepilot.exe").display()
-            );
-            self.edit(RUN, "TypePilot", on.then(|| Value::string(&command)))?;
+            self.set_startup(dir, on)?;
         }
         Ok(())
     }
 
-    pub fn uninstall(&mut self) -> io::Result<()> {
-        self.edit(RUN, "TypePilot", None)?;
+    pub fn uninstall(&mut self, dir: &Path) -> io::Result<()> {
+        if autostart(self.root, dir)? {
+            self.set_startup(dir, false)?;
+        }
         for name in ["DisplayName", "IconUri"] {
             self.edit(APP_ID, name, None)?;
         }
@@ -311,6 +415,59 @@ impl Registration {
 mod tests {
     use super::*;
     #[test]
+    fn startup_respects_windows_and_never_overwrites_a_different_command() {
+        let sub = format!("Software\\TypePilotStartupTest-{}", std::process::id());
+        let (root, created) = Key::create(HKEY_CURRENT_USER, &sub).unwrap();
+        assert!(created);
+        let mut reg = Registration::new(root.0);
+        let dir = Path::new(r"C:\Test Folder\TypePilot");
+        assert_eq!(startup(root.0, dir).unwrap(), Startup::Off);
+        reg.set_startup(dir, true).unwrap();
+        assert_eq!(startup(root.0, dir).unwrap(), Startup::On);
+        assert!(
+            run_value(root.0).unwrap()
+                == Some(Value::string(
+                    r#""C:\Test Folder\TypePilot\typepilot.exe" --no-first-panel"#
+                ))
+        );
+        let (policy, _) = Key::create(root.0, APPROVED).unwrap();
+        for (state, expected) in [
+            (2, Startup::On),
+            (3, Startup::Blocked),
+            (6, Startup::On),
+            (7, Startup::Blocked),
+            (9, Startup::Unknown),
+        ] {
+            let mut bytes = vec![0; 12];
+            bytes[0] = state;
+            let value = Value {
+                kind: REG_BINARY,
+                bytes,
+            };
+            policy.set("TypePilot", Some(&value)).unwrap();
+            assert_eq!(startup(root.0, dir).unwrap(), expected);
+            reg.install(dir, 100, None).unwrap();
+            assert!(autostart(root.0, dir).unwrap());
+            assert!(policy.read("TypePilot").unwrap() == Some(value));
+        }
+        policy.set("TypePilot", Some(&Value::number(2))).unwrap();
+        assert_eq!(startup(root.0, dir).unwrap(), Startup::Unknown);
+        reg.set_startup(dir, false).unwrap();
+        assert_eq!(startup(root.0, dir).unwrap(), Startup::Off);
+        let foreign = Path::new(r"C:\Other");
+        reg.set_startup(foreign, true).unwrap();
+        assert_eq!(startup(root.0, dir).unwrap(), Startup::Conflict);
+        for on in [true, false] {
+            assert!(reg.set_startup(dir, on).is_err());
+        }
+        reg.uninstall(dir).unwrap();
+        assert!(autostart(root.0, foreign).unwrap());
+        drop(policy);
+        drop(root);
+        check(unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, to_wide_null(&sub).as_ptr()) }).unwrap();
+    }
+
+    #[test]
     fn preserving_and_rolling_back_autostart_touches_only_the_test_hive() {
         let sub = format!("Software\\TypePilotSetupTest-{}", std::process::id());
         let (root, created) = Key::create(HKEY_CURRENT_USER, &sub).unwrap();
@@ -318,20 +475,20 @@ mod tests {
         let mut reg = Registration::new(root.0);
         let dir = Path::new(r"C:\Test\Apps\TypePilot");
         reg.install(dir, 100, Some(true)).unwrap();
-        assert!(autostart(root.0).unwrap());
+        assert!(autostart(root.0, dir).unwrap());
         let mut patch = Registration::new(root.0);
         patch.install(dir, 150, None).unwrap();
-        assert!(autostart(root.0).unwrap());
+        assert!(autostart(root.0, dir).unwrap());
         patch.install(dir, 150, Some(false)).unwrap();
-        assert!(!autostart(root.0).unwrap());
+        assert!(!autostart(root.0, dir).unwrap());
         patch.rollback().unwrap();
-        assert!(autostart(root.0).unwrap());
+        assert!(autostart(root.0, dir).unwrap());
         let key = Key::open(root.0, UNINSTALL, false).unwrap().unwrap();
         assert!(key.read("EstimatedSize").unwrap() == Some(Value::number(100)));
         drop(key);
-        reg.uninstall().unwrap();
+        reg.uninstall(dir).unwrap();
         assert!(Key::open(root.0, UNINSTALL, false).unwrap().is_none());
-        assert!(!autostart(root.0).unwrap());
+        assert!(!autostart(root.0, dir).unwrap());
         drop(root);
         check(unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, to_wide_null(&sub).as_ptr()) }).unwrap();
     }

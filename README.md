@@ -6,7 +6,7 @@ TypePilot remembers the input source you choose for each app and switches back t
 
 | Platform | Download | Release notes and SHA-256 | Source |
 | --- | --- | --- | --- |
-| Windows 11 x64 | [TypePilot-win-Setup.exe](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.2.0/TypePilot-win-Setup.exe) | [0.2.0 community preview](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.2.0) | [Windows](platforms/windows/) |
+| Windows 11 x64 | [TypePilot-win-Setup.exe](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe) | [0.3.0 community preview](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.3.0) | [Windows](platforms/windows/) |
 | macOS 14+ on Apple silicon | [TypePilot.dmg](https://github.com/Adonis0123/typepilot/releases/latest/download/TypePilot.dmg) | [Latest macOS release](https://github.com/Adonis0123/typepilot/releases/latest) | [Core](crates/core/) · [Settings](crates/panel/) |
 
 The interface is in Simplified Chinese. A fresh installation starts without preset rules. Switching works offline and requires no browser extension.
@@ -15,7 +15,7 @@ The interface is in Simplified Chinese. A fresh installation starts without pres
 
 ### Install and start at sign-in
 
-Download the [installer](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.2.0/TypePilot-win-Setup.exe) and its [SHA-256 checksum](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.2.0/TypePilot-win-Setup.exe.sha256). Open PowerShell in the download folder and run this command.
+Download the [installer](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe) and its [SHA-256 checksum](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe.sha256). Open PowerShell in the download folder and run this command.
 
 ```powershell
 Get-FileHash .\TypePilot-win-Setup.exe
@@ -27,7 +27,7 @@ Compare the hash with the checksum file, ignoring letter case. Stop if they diff
 2. To start TypePilot in the background when you sign in, select the **middle checkbox**. It is off by default. The first checkbox adds a desktop shortcut. The last opens settings after installation.
 3. At the bottom of the installer, click the **left button** to install TypePilot for your account. No administrator rights are required.
 
-TypePilot installs in `%LOCALAPPDATA%\Programs\TypePilot`. You can reopen it from Start and manage sign-in under **Settings → Apps → Startup**.
+TypePilot installs in `%LOCALAPPDATA%\Programs\TypePilot`. To change your sign-in preference later, open TypePilot from Start, select **Settings** (the gear in the sidebar) and use the **first switch**. If Windows has disabled the startup entry, use the button in that row to open **Startup apps** and enable TypePilot there.
 
 Run the installer again to update or repair. It preserves your rules, statistics, desktop shortcut preference and sign-in choice. Uninstall through **Installed apps**. Removing saved data is optional.
 
@@ -47,11 +47,11 @@ Chrome support is experimental. TypePilot uses Windows UI Automation to identify
 
 ### Updates
 
-Right-click the TypePilot tray icon. The two items above the final separator control updates. Choose the first to check now. TypePilot verifies the update signature and installer checksum before asking you to install it. You can check manually even if TypePilot checked automatically today.
+Select **Settings** (the gear in the sidebar). The version row shows your installed version and the Windows community preview channel. Click **Check for updates** on the right to check now. TypePilot verifies the signature and installer checksum, then asks before installing.
 
-The second item turns on **automatic updates**, which are off by default. Once enabled, TypePilot checks on subsequent background starts, such as at sign-in. It also checks when the PC wakes while TypePilot is running. Automatic checks run at most once every 24 hours. Opening settings from Start or the desktop does not trigger a check.
+The **second switch** controls automatic updates. It is off by default. Once you confirm, TypePilot checks on background starts such as sign-in and when your PC wakes, at most once every 24 hours. Opening the panel does not start a check.
 
-TypePilot skips automatic installation if settings are open. Otherwise, verified updates install automatically and restart TypePilot with your settings intact.
+Verified updates install automatically and restart TypePilot with your settings intact. Installation is skipped while the panel is open. You can always check manually. Both update controls are also available from the tray icon’s context menu.
 
 ## macOS
 
@@ -99,7 +99,7 @@ Both platforms share [rules, storage and switching decisions](crates/pilot/). Th
 
 ### Windows
 
-[Resident](platforms/windows/core/) · [Chrome detection](platforms/windows/core/src/chrome.rs) · [Settings](platforms/windows/panel/) · [Installer and updates](platforms/windows/installer/) · [Windows 0.2.0 source](https://github.com/Adonis0123/typepilot/tree/windows-v0.2.0/platforms/windows)
+[Resident](platforms/windows/core/) · [Chrome detection](platforms/windows/core/src/chrome.rs) · [Settings](platforms/windows/panel/) · [Installer and updates](platforms/windows/installer/) · [Windows 0.3.0 source](https://github.com/Adonis0123/typepilot/tree/windows-v0.3.0/platforms/windows)
 
 Use Linux, WSL2 or macOS with rustup, Zig and Python 3. Run these commands from the repository root.
 
@@ -123,7 +123,7 @@ scripts/package.sh
 
 The local build creates `target/TypePilot.app` and `target/TypePilot-macOS.zip`. By default the ad-hoc bundle IDs end in `.adhoc`. Set `TYPEPILOT_SIGN_IDENTITY` for a fixed local signing identity. Both local builds omit Sparkle. See [community release checks](docs/acceptance.md#%E7%A4%BE%E5%8C%BA%E7%89%88%E5%8F%91%E5%B8%83%E5%89%8D%E6%A3%80%E6%9F%A5) for the distribution build.
 
-See the [macOS test record](docs/acceptance.md) and the [Windows preview notes](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.2.0) for real typing tests.
+See the [macOS test record](docs/acceptance.md) and the [Windows preview notes](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.3.0) for real typing tests.
 
 ## Local data
 

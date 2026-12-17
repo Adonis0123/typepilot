@@ -7,6 +7,8 @@ mod model;
 #[cfg(any(windows, test))]
 mod picker;
 #[cfg(windows)]
+mod settings;
+#[cfg(windows)]
 mod stats;
 #[cfg(windows)]
 mod visual;

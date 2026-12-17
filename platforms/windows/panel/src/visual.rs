@@ -58,6 +58,50 @@ pub fn action(label: impl Into<String>, press: impl Fn() + 'static) -> View {
         .on_press(press)
 }
 
+pub fn toggle(
+    title: &'static str,
+    on: bool,
+    disabled: impl Fn() -> bool + 'static,
+    changed: impl Fn(bool) + 'static,
+    caption: impl IntoElement,
+) -> impl IntoElement {
+    nsh_base::switch()
+        .checked(on)
+        .accessibility_label(title)
+        .disabled(disabled)
+        .flex_row_reverse()
+        .justify_between()
+        .items_center()
+        .min_h(px(36.))
+        .cursor_pointer()
+        .disabled_style(|s| s.opacity(0.52))
+        .focus_visible(|s| {
+            s.outline(px(2.))
+                .outline_offset(px(2.))
+                .outline_color(ACCENT)
+        })
+        .track_style(move |s| {
+            s.w(px(32.)).h(px(20.)).p(px(2.)).rounded_full().bg(if on {
+                BRIGHT
+            } else {
+                AdaptiveColor::rgb(0x959598, 0x757578)
+            })
+        })
+        .thumb_style(move |s| {
+            s.w(px(16.))
+                .h(px(16.))
+                .rounded_full()
+                .bg(WHITE)
+                .translate_x(px(if on { 12. } else { 0. }))
+                .shadow_sm()
+        })
+        .on_change(move |next: &bool| changed(*next))
+        .child(caption)
+}
+
+pub const GEAR: &str = "M10 2h4l.6 2.5 1.8.8 2.3-1.2 2.8 3-1.4 2.3.6 1.7 2.1.8v2.7l-2.5.5-1 1.8.9 2-3.2 2.4-2.1-1.5-1.6.4-.8 2.1H9.7L9 20l-1.7-.8-2.1 1-2.5-3.1 1.4-2.2-.5-1.8-2.2-.8V9.6l2.4-.6.9-1.7-1-2 3-2.5L9 4.1ZM8.6 12a3.4 3.4 0 1 0 6.8 0 3.4 3.4 0 1 0-6.8 0Z";
+pub const POWER: &str = "M12 3v9M6.5 5.7a8.5 8.5 0 1 0 11 0";
+pub const EXTERNAL: &str = "M6 18 18 6M7 6h11v11";
 pub const GRID: &str = "M5 3h3q2 0 2 2v3q0 2-2 2H5Q3 10 3 8V5q0-2 2-2ZM16 3h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2V5q0-2 2-2ZM5 14h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2v-3q0-2 2-2ZM16 14h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2v-3q0-2 2-2Z";
 pub const GRAPH: &str = "M4 20V11M12 20V4M20 20V8";
 pub const PLUS: &str = "M5 12h14M12 5v14";

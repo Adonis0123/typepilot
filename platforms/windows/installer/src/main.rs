@@ -11,7 +11,7 @@ mod install;
 #[cfg(windows)]
 mod processes;
 #[cfg(windows)]
-mod registry;
+use win_common::registry;
 #[cfg(windows)]
 mod shell;
 #[cfg(any(windows, test))]

@@ -17,12 +17,6 @@ pub type HRESULT = i32;
 pub type WndProc = unsafe extern "system" fn(HWND, u32, usize, isize) -> isize;
 
 pub const HKEY_CURRENT_USER: HKEY = (0x8000_0001u32 as i32) as isize;
-pub const KEY_READ: u32 = 0x20019;
-pub const KEY_WRITE: u32 = 0x20006;
-pub const KEY_ALL_ACCESS: u32 = 0xF003F;
-pub const REG_OPTION_NON_VOLATILE: u32 = 0;
-pub const REG_SZ: u32 = 1;
-pub const REG_DWORD: u32 = 4;
 
 pub const COINIT_APARTMENTTHREADED: u32 = 0x2;
 pub const CLSCTX_INPROC_SERVER: u32 = 0x1;
@@ -107,27 +101,6 @@ pub struct Guid {
     pub data3: u16,
     pub data4: [u8; 8],
 }
-
-pub const FOLDERID_LOCAL_APP_DATA: Guid = Guid {
-    data1: 0xF1B3_2785,
-    data2: 0x6FBA,
-    data3: 0x4FCF,
-    data4: [0x9D, 0x55, 0x7B, 0x8E, 0x7F, 0x15, 0x70, 0x91],
-};
-
-pub const FOLDERID_DESKTOP: Guid = Guid {
-    data1: 0xB4BF_CC3A,
-    data2: 0xDB2C,
-    data3: 0x424C,
-    data4: [0xB0, 0x29, 0x7F, 0xE9, 0x9A, 0x87, 0xC6, 0x41],
-};
-
-pub const FOLDERID_PROGRAMS: Guid = Guid {
-    data1: 0xA77F_5D77,
-    data2: 0x2E2B,
-    data3: 0x44C3,
-    data4: [0xA6, 0xA2, 0xAB, 0xA6, 0x01, 0x05, 0x4A, 0x51],
-};
 
 pub const CLSID_SHELL_LINK: Guid = Guid {
     data1: 0x0002_1401,
@@ -501,12 +474,6 @@ unsafe extern "system" {
 
 #[link(name = "shell32")]
 unsafe extern "system" {
-    pub fn SHGetKnownFolderPath(
-        rfid: *const Guid,
-        dw_flags: u32,
-        h_token: isize,
-        ppsz_path: *mut *mut u16,
-    ) -> HRESULT;
     pub fn SHChangeNotify(
         w_event_id: i32,
         u_flags: u32,
@@ -526,63 +493,7 @@ unsafe extern "system" {
         riid: *const Guid,
         ppv: *mut *mut c_void,
     ) -> HRESULT;
-    pub fn CoTaskMemFree(pv: *const c_void);
-}
 
-#[link(name = "advapi32")]
-unsafe extern "system" {
-    pub fn RegCreateKeyExW(
-        h_key: HKEY,
-        lp_sub_key: *const u16,
-        reserved: u32,
-        lp_class: *const u16,
-        dw_options: u32,
-        sam_desired: u32,
-        lp_security_attributes: *const c_void,
-        phk_result: *mut HKEY,
-        lpdw_disposition: *mut u32,
-    ) -> i32;
-    pub fn RegOpenKeyExW(
-        h_key: HKEY,
-        lp_sub_key: *const u16,
-        ul_options: u32,
-        sam_desired: u32,
-        phk_result: *mut HKEY,
-    ) -> i32;
-    pub fn RegQueryInfoKeyW(
-        key: HKEY,
-        class: *mut u16,
-        class_size: *mut u32,
-        reserved: *mut u32,
-        subkeys: *mut u32,
-        max_subkey: *mut u32,
-        max_class: *mut u32,
-        values: *mut u32,
-        max_value_name: *mut u32,
-        max_value: *mut u32,
-        security_size: *mut u32,
-        last_write: *mut c_void,
-    ) -> i32;
-    pub fn RegQueryValueExW(
-        key: HKEY,
-        name: *const u16,
-        reserved: *mut u32,
-        kind: *mut u32,
-        data: *mut u8,
-        size: *mut u32,
-    ) -> i32;
-    pub fn RegDeleteKeyW(key: HKEY, subkey: *const u16) -> i32;
-    pub fn RegSetValueExW(
-        h_key: HKEY,
-        lp_value_name: *const u16,
-        reserved: u32,
-        dw_type: u32,
-        lp_data: *const u8,
-        cb_data: u32,
-    ) -> i32;
-    pub fn RegDeleteValueW(h_key: HKEY, lp_value_name: *const u16) -> i32;
-    pub fn RegDeleteTreeW(h_key: HKEY, lp_sub_key: *const u16) -> i32;
-    pub fn RegCloseKey(h_key: HKEY) -> i32;
 }
 
 #[inline]
