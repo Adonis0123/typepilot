@@ -35,7 +35,11 @@ Chrome support is experimental. TypePilot uses Windows UI Automation to identify
 
 ### Updates
 
-Choose **检查更新…** from the tray to check for a Windows release. TypePilot verifies the update signature and installer checksum before asking you to install it. **自动更新** is off by default. When enabled, it checks at startup or wake at most once every 24 hours and can install verified updates automatically. Automatic installation waits while settings are open. Updates restart TypePilot and preserve your settings.
+Choose **检查更新…** from the tray to check now. TypePilot verifies the update signature and installer checksum before asking you to install it. You can check manually even if TypePilot checked automatically today.
+
+**自动更新** is off by default. Once enabled, it checks on background starts after first use, such as at sign-in. It also checks when the PC wakes while TypePilot is running. Automatic checks run at most once every 24 hours. Opening settings from Start or the desktop does not trigger a check.
+
+TypePilot skips automatic installation if settings are open. Otherwise, verified updates install automatically and restart TypePilot with your settings intact.
 
 ## macOS
 
