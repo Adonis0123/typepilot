@@ -2,43 +2,56 @@
 
 [English](README.md) · **简体中文**
 
-按应用记住输入源。比如终端使用 ABC，切回编辑器时恢复简体拼音。
+TypePilot 会记住每个应用的输入法。回到应用时，自动切回上次的选择。还可以让 Chrome 地址栏用英文，网页用中文。
 
-**[下载 TypePilot.dmg](https://github.com/Adonis0123/typepilot/releases/latest/download/TypePilot.dmg)** · Apple 芯片 · macOS 14 及以上 · [更新说明与 SHA-256 校验值](https://github.com/Adonis0123/typepilot/releases/latest)
+| 系统 | 下载 | 版本说明与 SHA-256 校验值 | 源码 |
+| --- | --- | --- | --- |
+| Windows 11 x64 | [TypePilot-win-Setup.exe](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.2.0/TypePilot-win-Setup.exe) | [0.2.0 社区预览版](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.2.0) | [Windows 源码](platforms/windows/) |
+| macOS 14 及以上，Apple 芯片 | [TypePilot.dmg](https://github.com/Adonis0123/typepilot/releases/latest/download/TypePilot.dmg) | [macOS 最新版](https://github.com/Adonis0123/typepilot/releases/latest) | [常驻程序](crates/core/) · [设置面板](crates/panel/) |
 
-![TypePilot 的应用规则窗口，显示 Chrome 地址栏和网页的独立设置](docs/images/typepilot.png)
+界面为简体中文。首次安装没有预设规则。切换输入法无需联网，也不用装浏览器扩展。
 
-截图使用演示数据。首次运行时没有预设规则。界面为简体中文。Windows 版仍在实验中。
+## Windows
 
-## 安装
+### 安装与登录自启
+
+1. 下载安装包和 [SHA-256 校验文件](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.2.0/TypePilot-win-Setup.exe.sha256)。在下载目录打开 PowerShell，运行 `Get-FileHash .\TypePilot-win-Setup.exe`。核对时忽略字母大小写。若校验值不一致，请停止安装。预览版使用自签证书，Windows 的 SmartScreen 可能提示风险。无需安装根证书。
+2. 双击 `TypePilot-win-Setup.exe`。如需开机登录后自动运行，勾选「登录 Windows 时自动在后台启动」。首次安装默认关闭。之后可在「设置 → 应用 → 启动」中管理。
+3. 点「立即安装」。程序装在当前用户的 `%LOCALAPPDATA%\Programs\TypePilot`，无需管理员权限。默认创建桌面快捷方式并打开设置。以后也可以从开始菜单打开。
+
+再次运行安装包可以更新或修复。已有规则、统计、桌面快捷方式和登录启动选择都会保留。可在「已安装的应用」中卸载。卸载时可另选清除数据。
+
+### 试一下 Chrome 地址栏和网页
+
+1. 使用微软拼音，打开「应用规则」。找不到 Chrome 时，点「添加应用」，搜索 `chrome.exe`。
+2. 在「地址栏」旁点「用英文」，在「网页」旁点「用中文」。
+3. 在 Chrome 按 `Ctrl+L`，输入 `ni` 和空格，不按回车。地址栏应保留英文字母。再点网页里的空白输入框，重复试打，应能输入中文。
+
+如果没有快捷按钮，点该行右侧的输入源菜单。地址栏选微软拼音的「英文」，网页选「中文」。
+
+只设置地址栏时，网页依次沿用应用规则、全局设置或自动记忆。如果之前记住了英文，网页也可能保持英文。三者都没有时，回到同一窗口的网页会恢复进入地址栏前的模式。两个区域都选「跟随应用」即可关闭分区规则。
+
+Chrome 分区属于实验功能。Chrome 位于前台时，TypePilot 通过 Windows 的 UI Automation 接口识别当前控件。已在 Windows 11 24H2 上测试微软拼音和美式键盘，其他输入法尚未验证。
+
+### 更新
+
+在托盘菜单点「检查更新…」。程序会先下载 Windows 新版，验证更新签名和安装包校验值，等你确认后再安装。「自动更新」默认关闭。开启后，程序在启动或唤醒时每 24 小时最多检查一次，验证通过后可自动安装。打开设置面板时会推迟自动安装。更新会重启 TypePilot 并保留设置。
+
+## macOS
 
 社区版使用自签证书，未经 Apple 公证。请先核对发布页的 SHA-256 校验值。若在使用预览版，先从菜单栏退出。打开安装包，将 TypePilot 拖进「应用程序」，推出磁盘映像后再启动。
 
 若 macOS 提示无法验证开发者，请先阅读 [Apple 的说明](https://support.apple.com/zh-cn/102445)。确认来源可信后，可在「系统设置 → 隐私与安全性」中对 TypePilot 选择「仍要打开」。若校验值不符、文件损坏或系统报告恶意软件，请停止安装。
 
-## 使用
+![macOS 上的 TypePilot 应用规则，可为 Chrome 地址栏和网页分别设置输入源](docs/images/typepilot.png)
 
-1. 打开 `TypePilot.app`。首次启动会打开面板，以后点菜单栏的键盘图标。
-2. 在「应用规则」中点应用右侧的输入源。勾号表示当前选择。用方向键浏览，按回车确认，按 Esc 取消。选定后自动保存。
-3. 切到别的应用再回来，检查第一个字。停留期间可以手动改，TypePilot 不会强行切回。
-
-列表里找不到应用时，点右上角「添加应用」。可以按名称搜索运行中的应用，或点「选择其他应用」从磁盘选择。随后选定输入源。取消选择不会新增规则。
-
-左下角的「自动切换」可随时暂停或恢复。关闭面板后菜单栏核心继续运行。要完全退出，请用菜单栏的「退出 TypePilot」。
-
-默认使用自动记忆。第一次进入应用保持不动，离开时记住手动改过的输入源。系统移除该输入源后，原记忆会标为「已移除」。在这个应用手动换一次，离开时就会更新记忆。
-
-选择全局指定输入源后，没有单独规则的应用都用它。把应用改回「跟随全局」即可取消应用级指定。选「忽略此应用」可暂停对该应用的处理。
+截图使用演示数据。首次打开 `TypePilot.app` 时会显示设置面板。
 
 Chrome 的地址栏和网页是可选的实验功能。把区域改回「跟随应用」可单独取消。两个区域都取消后，TypePilot 不再查询 Chrome 控件。首次启用需要为主应用授予辅助功能权限，授权状态见菜单栏。未授权时按应用处理。已授权但无法确认区域时保持当前输入源。
 
 系统开启安全输入时暂停处理。拼音切换依赖 macOS 未公开的接口。无法发出请求时，普通应用可能短暂失焦。临时窗口每次进入应用最多尝试一次。启动器等浮层应用建议设为忽略。
 
-侧栏显示今天的切换次数。打开「切换统计」可看近 7 天的趋势。右上角的「今天」和「累计」切换下方的汇总范围。
-
-5 秒内手动改回原输入源算一次纠正。估算节省时间按（系统确认的切换次数 − 纠正次数）× 每次耗时计算。默认 1.6 秒，可在统计页调整。程序不读取实际键入的字，因此系统确认的切换数仍可能包含假切换。
-
-## 软件更新
+### 更新
 
 社区发行版用 [Sparkle](https://github.com/sparkle-project/Sparkle) 从 [GitHub Releases](https://github.com/Adonis0123/typepilot/releases) 获取更新。默认每天检查一次，后台下载，在退出 TypePilot 时安装。只关闭设置窗口不会退出主程序。
 
@@ -46,11 +59,48 @@ Chrome 的地址栏和网页是可选的实验功能。把区域改回「跟随�
 - 可以只关闭自动下载。关闭每天检查会同时关闭下载。重新开启检查后，下载仍保持关闭，直到你主动勾选。
 - 从只读磁盘映像打开时，先将 TypePilot 拖进「应用程序」再启动。程序会验证更新清单和下载包。验证失败时保留当前版本。
 
-临时签名预览包不订阅更新。社区版使用独立的自签证书，未经 Apple 公证。首次安装时请核对安装包来源和发布页提供的 SHA-256。
+临时签名预览包不订阅更新。
 
-## 构建和检查
+## 应用规则与统计
 
-需要 Apple 芯片 Mac、系统命令行开发工具和 rustup。项目工具链由 `rust-toolchain.toml` 固定。常驻核心用 Rust 与 macOS 系统接口。独立窗口使用 [Native Shell](https://github.com/longbridge/nsh) 0.9.0。
+1. 点 Windows 托盘或 macOS 菜单栏的键盘图标，选择「打开 TypePilot…」。
+2. 在「应用规则」中点应用右侧的输入源。Windows 上的微软拼音可选「中文」或「英文」。选定后自动保存。
+3. 切到别的应用再回来，检查第一个字。使用时可以手动切换，TypePilot 不会强行切回。
+
+点「添加应用」可按名称搜索。Windows 还支持搜索 `notepad.exe` 等文件名。找不到时，点「选择其他应用」从磁盘选择。取消选择不会新增规则。
+
+用左下角的「自动切换」暂停或恢复切换。关闭面板后，TypePilot 仍在后台运行。要完全退出，请在托盘或菜单栏选择「退出 TypePilot」。
+
+默认使用自动记忆。第一次进入应用保持不动，离开时记住手动改过的输入源。系统移除该输入源后，原记忆会标为「已移除」。在这个应用手动换一次，离开时就会更新记忆。
+
+选择全局指定输入源后，没有单独规则的应用都用它。把应用改回「跟随全局」即可取消应用级指定。选「忽略此应用」可暂停对该应用的处理。
+
+侧栏显示今天的切换次数。打开「切换统计」可看近 7 天的趋势。右上角的「今天」和「累计」切换下方的汇总范围。
+
+5 秒内手动改回原输入源算一次纠正。估算节省时间按（系统确认的切换次数 − 纠正次数）× 每次耗时计算。默认 1.6 秒，可在统计页调整。程序不读取实际键入的字，因此系统确认的切换数仍可能包含假切换。
+
+## 源码与构建
+
+两个平台共用[规则、存储与切换逻辑](crates/pilot/)。常驻程序和设置面板各自独立运行。[rust-toolchain.toml](rust-toolchain.toml) 指定了 Rust 工具链版本。
+
+### Windows
+
+[常驻程序](platforms/windows/core/) · [Chrome 识别](platforms/windows/core/src/chrome.rs) · [设置面板](platforms/windows/panel/) · [安装与更新](platforms/windows/installer/) · [Windows 0.2.0 发布源码](https://github.com/Adonis0123/typepilot/tree/windows-v0.2.0/platforms/windows)
+
+在 Linux、WSL2 或 macOS 上准备 rustup、Zig 和 Python 3。在仓库根目录运行以下命令。
+
+```sh
+rustup target add x86_64-pc-windows-gnu
+platforms/windows/build-windows.sh all
+```
+
+脚本会检查格式，运行测试和 Clippy，生成未签名的安装包 `platforms/windows/build/releases/TypePilot-win-Setup.exe` 和 SHA-256 校验文件。WSL2 还会运行 Windows 原生测试，其他系统只编译这些测试。如需从 WSL2 为当前 Windows 账号安装这份本地构建，可运行 `platforms/windows/install-local.sh --skip-build`。
+
+运行 `TypePilot-win-Setup.exe --silent --background` 可静默安装，只启动托盘程序。加 `--autostart` 开启登录自启，加 `--no-autostart` 关闭。升级时省略这两个参数会保留原有选择。
+
+### macOS
+
+需要 Apple 芯片 Mac、系统命令行开发工具和 rustup。常驻核心用 Rust 与 macOS 系统接口。独立窗口使用 [Native Shell](https://github.com/longbridge/nsh) 0.9.0。
 
 ```sh
 scripts/verify.sh
@@ -59,21 +109,20 @@ scripts/package.sh
 
 构建结果为 `target/TypePilot.app` 和 `target/TypePilot-macOS.zip`。本地构建默认使用临时签名，应用标识带 `.adhoc`。也可以通过 `TYPEPILOT_SIGN_IDENTITY` 指定固定本地签名身份。两种构建都不包含更新组件。社区版请参阅[发布前检查](docs/acceptance.md#社区版发布前检查)。
 
-默认检查用模拟传输和控件数据验证焦点保护与区域识别，不会向前台发键。真实键入、Chrome 和 Windows 的实验步骤见[验收记录](docs/acceptance.md)。
-
-开发时可用 `scripts/agy` 启动当前项目的 Gemini 4 Carbon High。它只为本次命令选择模型。输入源切换不依赖 AI 或网络。更新检查和下载会访问 GitHub。
+实际键入测试见 [macOS 验收记录](docs/acceptance.md)和 [Windows 预览版说明](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.2.0)。
 
 ## 本机数据
 
-规则和统计位于用户资源库的 `Application Support/TypePilot/`。面板与菜单栏共同修改 `rules.json`，只有常驻核心写入 `state.json`。两者都须为普通文件。规则损坏会暂停切换，统计文件损坏会暂停保存。修复后自动恢复。
+Windows 把规则和统计保存在 `%LOCALAPPDATA%\TypePilot\`。macOS 则保存在用户资源库的 `Application Support/TypePilot/`。面板与托盘共同修改 `rules.json`，只有常驻核心写入 `state.json`。两者都须为普通文件。规则损坏会暂停切换，统计文件损坏会暂停保存。修复后自动恢复。
 
-状态包含按应用记住的输入目标和按天、应用汇总的计数。不会保存窗口标题、网址或输入内容。退出菜单栏应用后停止自动切换。
+状态包含按应用记住的输入目标和按天、应用汇总的计数。不会保存窗口标题、网址或输入内容。退出 TypePilot 后停止自动切换。
 
-更新偏好保存在系统的应用偏好设置中。更新检查不会发送规则、切换记录、窗口标题、网址或输入内容。
+macOS 使用系统的应用偏好设置。Windows 在数据目录的 `updates` 子目录保存自动更新开关、检查时间、验签记录和下载的安装包。更新检查不会发送规则、切换记录、窗口标题、网址或输入内容。
 
 ## 设计与来源
 
-- [术语](GLOSSARY.md) · [方案](docs/spec.md) · [架构](docs/architecture/2026-12-15-macos.md) · [自动更新](docs/architecture/2026-12-16-updates.md) · [决策](docs/adr/)
+- [术语](GLOSSARY.md) · [方案](docs/spec.md) · [macOS 架构](docs/architecture/2026-12-15-macos.md) · [macOS 自动更新](docs/architecture/2026-12-16-updates.md) · [决策](docs/adr/)
 - [如何判断切换生效](docs/research/2026-12-15-acceptance-design.md) · [原始调研](docs/research/2026-12-15-findings.md)
-- 项目采用 [GPL-3.0](LICENSE)。前台切换使用 [MacIMEKitC](https://github.com/harukawu/MacIMEKit)，保留 [MIT 许可](vendor/MacIMEKitC/LICENSE)和[修改说明](vendor/MacIMEKitC/README.md)。
+- 项目采用 [GPL-3.0-only](LICENSE)。前台切换使用 [MacIMEKitC](https://github.com/harukawu/MacIMEKit)，保留 [MIT 许可](vendor/MacIMEKitC/LICENSE)和[修改说明](vendor/MacIMEKitC/README.md)。
 - [Sparkle](https://github.com/sparkle-project/Sparkle) 的许可文件随发行版提供。Rust 依赖的署名见[第三方声明](Resources/ThirdPartyNotices.txt)。
+- [Windows 第三方声明](platforms/windows/assets/ThirdPartyNotices.txt)
