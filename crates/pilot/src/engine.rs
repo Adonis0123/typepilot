@@ -1,4 +1,4 @@
-use super::{CHROME, Rules, State, Target};
+use super::{Rules, State, Target, WINDOWS_CHROME, valid_day, valid_id};
 use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,7 +15,14 @@ struct Visit {
     area: Area,
     baseline: Target,
     learn: bool,
-    correction: Option<(Target, Duration, String)>,
+    last_switch: Option<CompletedSwitch>,
+}
+
+#[derive(Debug)]
+struct CompletedSwitch {
+    before: Target,
+    at: Duration,
+    day: String,
 }
 
 #[derive(Debug)]
@@ -49,18 +56,20 @@ impl Engine {
             ..Default::default()
         }
     }
-    // A preference edit for another app must not erase this visit's manual override.
-    pub fn replace_rules(&mut self, next: Rules) {
+    /// Only cancel platform work when this edit invalidates the active visit.
+    pub fn replace_rules(&mut self, next: Rules) -> bool {
         let changed = self.rules.paused != next.paused
             || self.visit.as_ref().is_some_and(|v| {
                 let app = self.rules.apps.get(&v.app);
                 app != next.apps.get(&v.app)
-                    || (app.is_none_or(|r| r.target.is_none()) && self.rules.fixed != next.fixed)
+                    || (app.and_then(|r| r.target_for(v.area)).is_none()
+                        && self.rules.fixed != next.fixed)
             });
         if changed {
             self.invalidate();
         }
         self.rules = next;
+        changed
     }
 
     pub fn take_dirty(&mut self) -> bool {
@@ -74,23 +83,58 @@ impl Engine {
 
     /// Active input changes are evidence of corrections, never a reason to switch.
     pub fn observed(&mut self, current: &Target, now: Duration) {
-        if self.pending.is_some() {
+        if self.pending.is_some() || !valid_id(&current.source) {
             return;
         }
         let Some(v) = self.visit.as_mut() else { return };
         if *current == v.baseline {
             return;
         }
-        if let Some((before, at, day)) = v.correction.take()
-            && now.saturating_sub(at) <= Duration::from_secs(5)
-            && *current == before
+        if let Some(switch) = v.last_switch.take()
+            && now.saturating_sub(switch.at) <= Duration::from_secs(5)
+            && *current == switch.before
+            && valid_day(&switch.day)
         {
-            let c = self.state.counts(&day, &v.app);
+            let c = self.state.counts(&switch.day, &v.app);
             c.corrections = c.corrections.saturating_add(1);
             self.dirty = true;
         }
     }
 
+    pub fn is_visiting(&self, app: &str, area: Area) -> bool {
+        self.visit
+            .as_ref()
+            .is_some_and(|v| v.app == app && v.area == area)
+    }
+
+    pub fn current_preference(&self) -> Option<&Target> {
+        let v = self.visit.as_ref()?;
+        self.rules
+            .apps
+            .get(&v.app)
+            .and_then(|r| r.target_for(v.area))
+            .or(self.rules.fixed.as_ref())
+            .or_else(|| self.state.remembered.get(&v.app))
+    }
+
+    /// End a visit even when the next window cannot supply an input state.
+    pub fn leave(&mut self, departed: Option<Target>, now: Duration) {
+        if let Some(dep) = departed.as_ref().filter(|t| valid_id(&t.source)) {
+            self.observed(dep, now);
+        }
+        if let Some(v) = self.visit.take()
+            && self.pending.is_none()
+            && v.learn
+            && let Some(dep) = departed.filter(|t| valid_id(&t.source))
+            && v.baseline != dep
+        {
+            self.state.remembered.insert(v.app, dep);
+            self.dirty = true;
+        }
+        self.invalidate();
+    }
+
+    /// Convenience wrapper for platforms with a single global input state (macOS default).
     pub fn enter(
         &mut self,
         app: &str,
@@ -98,7 +142,21 @@ impl Engine {
         current: Target,
         now: Duration,
     ) -> Option<Request> {
-        let area = if app == CHROME && self.rules.regions() {
+        let departed = current.clone();
+        self.enter_with_departure(app, area, Some(departed), current, now)
+    }
+
+    /// Transition to a new scene when the departing window's state may differ from
+    /// (or be unreadable compared with) the newly focused window's initial state.
+    pub fn enter_with_departure(
+        &mut self,
+        app: &str,
+        area: Area,
+        departed: Option<Target>,
+        entered: Target,
+        now: Duration,
+    ) -> Option<Request> {
+        let area = if self.rules.regions_for(app) {
             area
         } else {
             Area::App
@@ -110,18 +168,25 @@ impl Engine {
         {
             return None;
         }
-        self.observed(&current, now);
-        if let Some(v) = self.visit.take()
-            && self.pending.is_none()
-            && v.learn
-            && v.baseline != current
-        {
-            self.state.remembered.insert(v.app, current.clone());
-            self.dirty = true;
-        }
-        self.invalidate();
+        // Address and web content share one Windows IME. Undo only our own
+        // temporary change, never learn it or carry it across window visits.
+        let restore = self
+            .visit
+            .as_ref()
+            .filter(|v| {
+                app == WINDOWS_CHROME
+                    && area == Area::Page
+                    && v.app == app
+                    && v.area == Area::Address
+                    && entered == v.baseline
+                    && departed.as_ref() == Some(&v.baseline)
+            })
+            .and_then(|v| v.last_switch.as_ref())
+            .map(|s| s.before.clone());
+        self.leave(departed, now);
         let rule = self.rules.apps.get(app);
-        if app.is_empty()
+        if !valid_id(app)
+            || !valid_id(&entered.source)
             || area == Area::Unknown
             || self.rules.paused
             || rule.is_some_and(|r| r.ignored)
@@ -129,31 +194,26 @@ impl Engine {
             return None;
         }
         let fixed = rule
-            .and_then(|r| match area {
-                Area::Address => r.address.as_ref(),
-                Area::Page => r.page.as_ref(),
-                Area::App | Area::Unknown => None,
-            })
-            .or_else(|| rule.and_then(|r| r.target.as_ref()))
+            .and_then(|r| r.target_for(area))
             .or(self.rules.fixed.as_ref());
         self.visit = Some(Visit {
             app: app.into(),
             area,
-            baseline: current.clone(),
+            baseline: entered.clone(),
             learn: fixed.is_none(),
-            correction: None,
+            last_switch: None,
         });
-        let target = fixed.or_else(|| self.state.remembered.get(app))?;
-        if *target == current {
+        let target = self.current_preference().or(restore.as_ref())?.clone();
+        if target == entered {
             return None;
         }
         self.pending = Some(Pending {
-            before: current,
+            before: entered,
             target: target.clone(),
         });
         Some(Request {
             epoch: self.epoch,
-            target: target.clone(),
+            target,
         })
     }
 
@@ -162,6 +222,17 @@ impl Engine {
     pub fn unavailable(&mut self, epoch: u64) {
         if self.epoch == epoch {
             self.pending = None;
+        }
+    }
+
+    /// A posted OS request can still land after focus or user input changed.
+    /// Keep the visit to respect a manual override, but don't learn from it.
+    pub fn interrupted(&mut self, epoch: u64) {
+        if self.epoch == epoch
+            && self.pending.take().is_some()
+            && let Some(v) = self.visit.as_mut()
+        {
+            v.learn = false;
         }
     }
 
@@ -179,15 +250,28 @@ impl Engine {
         let (Some(p), Some(v)) = (self.pending.take(), self.visit.as_mut()) else {
             return;
         };
-        let c = self.state.counts(day, &v.app);
-        if accepted && actual == p.target {
-            c.switches = c.switches.saturating_add(1);
-            v.correction = Some((p.before, now, day.into()));
+        let actual_valid = valid_id(&actual.source);
+        let succeeded = accepted && actual_valid && actual == p.target;
+        if succeeded {
+            v.last_switch = Some(CompletedSwitch {
+                before: p.before,
+                at: now,
+                day: day.into(),
+            });
         } else {
-            c.failures = c.failures.saturating_add(1);
             v.learn = false;
         }
-        v.baseline = actual;
-        self.dirty = true;
+        if valid_day(day) {
+            let c = self.state.counts(day, &v.app);
+            if succeeded {
+                c.switches = c.switches.saturating_add(1);
+            } else {
+                c.failures = c.failures.saturating_add(1);
+            }
+            self.dirty = true;
+        }
+        if actual_valid {
+            v.baseline = actual;
+        }
     }
 }

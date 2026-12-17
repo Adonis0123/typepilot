@@ -1,0 +1,22 @@
+[package]
+name = "typepilot-windows-panel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "typepilot-panel"
+path = "src/main.rs"
+
+[dependencies]
+pilot.workspace = true
+typepilot-win-common.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+nsh-base.workspace = true
+nsh-core.workspace = true
+tokio.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+nsh-platform-windows.workspace = true

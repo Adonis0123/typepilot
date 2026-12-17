@@ -1,0 +1,29 @@
+[package]
+name = "typepilot-windows-installer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "typepilot-setup"
+path = "src/main.rs"
+
+[dependencies]
+ed25519-dalek = { version = "2.2.0", default-features = false }
+miniz_oxide = "0.8.9"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Networking_WinHttp",
+    "Win32_Storage_FileSystem",
+    "Win32_System_WindowsProgramming",
+    "Win32_UI_Controls",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+miniz_oxide = "0.8.9"
