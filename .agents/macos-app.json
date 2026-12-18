@@ -6,8 +6,8 @@
     "bundleId": "app.typepilot.core",
     "minMacOS": "14.0",
     "archs": ["arm64"],
-    "infoPlist": "Resources/Info.plist",
-    "resourcesDir": "Resources",
+    "infoPlist": "platforms/macos/Resources/Info.plist",
+    "resourcesDir": "platforms/macos/Resources",
     "icon": "target/TypePilot.icns",
     "repository": "Adonis0123/typepilot"
   },
@@ -49,8 +49,8 @@
     ],
     "licenses": [
       { "source": "LICENSE", "dest": "TypePilot.txt" },
-      { "source": "vendor/MacIMEKitC/LICENSE", "dest": "MacIMEKitC.txt" },
-      { "source": "vendor/MacIMEKitC/README.md", "dest": "MacIMEKitC-SOURCE.md" },
+      { "source": "platforms/macos/vendor/MacIMEKitC/LICENSE", "dest": "MacIMEKitC.txt" },
+      { "source": "platforms/macos/vendor/MacIMEKitC/README.md", "dest": "MacIMEKitC-SOURCE.md" },
       { "source": "build/Sparkle.noindex/LICENSE", "dest": "Sparkle.txt" }
     ]
   },

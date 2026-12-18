@@ -7,16 +7,16 @@
 | 实验 | 已观察 | 仍需验证 |
 | --- | --- | --- |
 | 0 · macOS 切换 | 一轮主路径 200 次均得到汉字，切换调用 p95 为 15.09 ms。临时窗口回退 20 次均得到汉字，调用 p95 为 96.68 ms。模拟焦点在发送前改变时未发送，在发送后改变时拒绝结果。 | 从应用焦点变化到生效的 p95 ≤ 20 ms、回退 ≤ 150 ms 和系统设置组合仍为 UNVERIFIED。 |
-| 2 · Windows 11 | 使用 Zig 0.14.1 交叉编译 x64 PE 探测器。 | 无 Windows 11 交互桌面。普通窗口、Terminal、UWP、记事本各 50 次均为 UNVERIFIED。按方案第 11 节保留实验范围。 |
-| 1 · Chrome | 默认不监听区域，不设置 AXEnhancedUserInterface。已逐次核对 Chrome 后台窗口的焦点，见下方记录。 | 仍需验证真实前台实打、发行版授权及更多网页。分区继续默认关闭。 |
-| 3 · 空闲开销 | 空托盘占 15 MB。暂停时完整核心占 15 MB。解压后以非暂停配置重测，锁屏下两轮分别占 16 MB 和 15 MB，各轮间隔 5 秒的 4 次 CPU 采样均为 0.0%。 | 正常桌面长期空闲 CPU 及高频切换负载为 UNVERIFIED。 |
-| 4 · 面板启动 | 空窗口第一次创建，Native Shell 766 ms、Slint 838 ms。后续各 6 次为 138–165 ms、138–149 ms。沿用 ADR 0001。 | 计时截至系统发现窗口，不代表出现可操作首帧。首帧 ≤ 500 ms 为 UNVERIFIED。 |
+| 2 · Windows 11 | 在 Windows 11 24H2（Build 26100.4349）跑通探测器预检、`crates/pilot` 原生 NTFS 单测、五类宿主各 50 轮微软拼音输入模式切换（回读 0 失败，调用 p95 0.104–0.496 ms）与非前台缓存句柄离开回读（0.05–0.15 ms）。定位新版记事本 `RichEditD2DPT` 独立线程穿透约束。 | 实测期间桌面处于系统锁屏态，解锁后物理 `SendInput` 真实首字防假切换检验与多键盘布局输入源切换仍为 UNVERIFIED。 |
+| 1 · Chrome | 默认不监听区域，macOS 不设 AXEnhancedUserInterface；Windows 11 Chrome 158 默认未展开网页 DOM 无障碍树时，原生 Views UIA 树已直接暴露地址栏控件。 | 仍需验证真实前台实打、发行版授权及更多网页。分区继续默认关闭。 |
+| 3 · 空闲开销 | macOS 空托盘占 15 MB，锁屏下两轮占 15–16 MB，间隔 5 秒的 4 次 CPU 采样均为 0.0%。Windows 11 24H2 常驻核心 `typepilot.exe`（1.45 MiB）空闲专用工作集仅 1.38 MiB（1.45 MB），总工作集 13.03 MiB。 | 两端正常桌面长期空闲与高频切换负载仍为 UNVERIFIED。 |
+| 4 · 面板启动 | macOS 空窗口首次创建 Native Shell 766 ms、Slint 838 ms，后续 138–165 ms。Windows 11 4K（200% DPI）真机首帧：Native Shell 0.9.0 冷启动 335.65 ms、热启动中位数 218.9 ms、专用工作集 18.8–19.0 MiB，排版无缺字且带原生窗口按钮，已选定 Native Shell。 | macOS 菜单栏真实冷启动首帧仍为 UNVERIFIED。 |
 
 ## 可重复的检查
 
 - `scripts/verify.sh` 检查格式、Rust 测试、Clippy、规则耗时和 C 层模拟传输，并编译两项前台实验。18 项 Rust 测试通过。模拟传输测试覆盖发送前后焦点变动。Chrome 模拟样本覆盖识别超时、父节点缺失和网页冒用地址栏类名等情况。
-- `spikes/reply.c` 通过本机测试端口回复，不切换输入源。把默认事件排在请求之前，原实现会在等待期间处理该事件。隔离回复后连续 100 次均先收到回复，再处理排队的事件。
-- `spikes/handoff.m` 模拟 10 种临时窗口场景，不操作系统窗口。先复现了原窗口得到焦点但缺少激活通知时的误报。修复后该情况成功，切去其他应用、安全输入、选择失败、焦点未知和用户取消均不会报告成功。创建窗口期间焦点或安全输入发生变化时，不再申请激活。
+- `platforms/macos/spikes/reply.c` 通过本机测试端口回复，不切换输入源。把默认事件排在请求之前，原实现会在等待期间处理该事件。隔离回复后连续 100 次均先收到回复，再处理排队的事件。
+- `platforms/macos/spikes/handoff.m` 模拟 10 种临时窗口场景，不操作系统窗口。先复现了原窗口得到焦点但缺少激活通知时的误报。修复后该情况成功，切去其他应用、安全输入、选择失败、焦点未知和用户取消均不会报告成功。创建窗口期间焦点或安全输入发生变化时，不再申请激活。
 - `cargo bench -p pilot --bench rules` 分别使用 10、1,000 和 10,000 条规则。每组预热 1,000 次，记录 100,000 次。只测 Rust 场景决策，不含系统事件、切换和首字。一次运行的三组 p95 分别为 459、208、167 纳秒。运行环境和预热影响很大，不能由此推断规则越多越快。
 - `scripts/package.sh` 验证两层应用包及签名。临时签名无法保证更新后保留授权。
 - 用两份隔离的临时签名应用验证重复启动。强制再开同一个包、打开另一个目录的副本、用不同数据目录打开该副本，都只保留第一个主进程，第二个数据目录没有写入启动标记。退出后可以正常启动另一个副本。检测到同一应用时只给旧进程 500 ms 的退出时间，正常冷启动不等待。文件锁还会拒绝符号链接和非常规文件。
@@ -128,7 +128,7 @@
 
 60 ms 和 85 ms 组里仍有 5 次系统未及时确认，最终文字都正确。测试窗口从发键到正确提交的耗时最高约 552 ms，包含事件排队和输入法处理。它不能代替输入源切换耗时。测试后复核原有应用数据，未发生变化。
 
-`spikes/selection.m` 模拟焦点和回执。修复前复现了 ABC 绕过前台、成功回执过早计为失败两个问题。修复后还验证了重复通知、迟到的计时器、焦点转移、安全输入、没有端口、发送和接收超时。这些模拟没有操作实际窗口。
+`platforms/macos/spikes/selection.m` 模拟焦点和回执。修复前复现了 ABC 绕过前台、成功回执过早计为失败两个问题。修复后还验证了重复通知、迟到的计时器、焦点转移、安全输入、没有端口、发送和接收超时。这些模拟没有操作实际窗口。
 
 ## Chrome 分区实测
 
@@ -155,17 +155,138 @@
 使用专用空窗口，关闭其他会主动切换输入法的工具。不要在密码框或有未完成输入时运行。完成后检查原输入源。测试中途切到其他应用时，探测器会停止，避免向用户窗口发送测试内容。
 
 1. 运行 `scripts/verify.sh`。在系统的「自动切换到文稿的输入法」关闭和开启状态各测一次，结束后恢复原设置。
-2. 先运行 `spikes/mac.sh a 3` 和 `spikes/mac.sh c 3`，确认 ABC 和拼音两组对照通过。再分别运行 `spikes/mac.sh d 20`、`spikes/mac.sh p 200`、`spikes/mac.sh w 20`，依次检查后台直接选择、前台 TSM 和临时窗口。探测器只向自己的 NSTextView 发送固定键码，检查提交的首字。`call_p95` 只覆盖切换调用。`request_to_commit_p95` 从发出请求算到前台提交正确汉字，包含候选转换。
+2. 先运行 `platforms/macos/spikes/mac.sh a 3` 和 `platforms/macos/spikes/mac.sh c 3`，确认 ABC 和拼音两组对照通过。再分别运行 `platforms/macos/spikes/mac.sh d 20`、`platforms/macos/spikes/mac.sh p 200`、`platforms/macos/spikes/mac.sh w 20`，依次检查后台直接选择、前台 TSM 和临时窗口。探测器只向自己的 NSTextView 发送固定键码，检查提交的首字。`call_p95` 只覆盖切换调用。`request_to_commit_p95` 从发出请求算到前台提交正确汉字，包含候选转换。
 3. 另用两个真实应用验证固定规则、自动记忆、连续切换、系统移除输入源和安全输入。分别记录焦点变化到第一个正确字符的耗时、未生效次数和丢键次数。
 4. 打开 Chrome，先把焦点放在网页输入框，再运行 `target/chrome-probe`。有多个 Chrome 主进程时，用 `target/chrome-probe <pid>` 指定测试实例。`initial` 记录首次读取。看到 `ready` 后，从地址栏开始，和网页输入框交替 100 次，最长 180 秒。逐次对照操作、区域和查询耗时，额外比较关闭与开启分区时的 CPU。未识别的通知单列为 `unknown`，不会改变上次确认的区域。有任一条未知记录时探测器返回失败。程序输出不包含网址或文字。
 
 ## Windows 实验
 
 ```sh
-zig cc -target x86_64-windows-gnu -O2 -s spikes/windows.c -limm32 -luser32 -o target/TypePilot-Windows-Probe.exe
+zig cc -target x86_64-windows-gnu -O2 -s -Wall -Wextra -Werror \
+    platforms/windows/spikes/windows.c \
+    -limm32 -luser32 -lole32 -loleaut32 -ladvapi32 -luuid \
+    -o target/TypePilot-Windows-Probe.exe
 ```
 
-选择微软拼音。另装美式英语布局可同时测输入源。在四类空白窗口中分别按一次 Ctrl+Alt+F8，每次测试 50 轮。等待完成后再换窗口。最后在其他窗口按 Ctrl+Alt+F9，读取上一个窗口的模式并退出。查看 source_tested、source_fail、mode_fail、restored 和 departed_match。未安装第二个布局时不能把跳过的输入源实验计为通过。遇到 restored=0 先检查原输入模式。回读结果还需用实际打字核对。
+探测器提供三种运行模式（`--help` 查看参数说明，不建窗口、不注热键）：
+
+1. `--inspect`：后台只读预检，不创建窗口、不改变焦点或当前状态。依次读取系统键盘布局列表、每窗口开关（`UserPreferencesMask` 与 `SPI_GETTHREADLOCALINPUTSETTINGS`）、TSF 启用项与键盘类别标记（`GUID_TFCAT_TIP_KEYBOARD`），以及当前前台窗口类名、UWP 解包结果和 `WM_IME_CONTROL` 只读状态。
+2. `--self-test [rounds]`：创建专用前台窗口（2 至 500 轮，默认 50 轮），交替设置微软拼音输入模式并向自身编辑框发送 `N`、`I` 和空格，核对回读状态与实际提交的首字以统计假切换。一旦焦点移出测试窗口或检测到修饰键按下，立即输出 `aborted_focus_lost=1` 并中止，不把失焦计入假切换，也不修改其他窗口状态。
+3. 无参数（或 `--interactive`）：多宿主热键实验。先选择微软拼音（另装美式英语布局可同时测输入源切换）。在普通 Win32、Windows Terminal、UWP、新版记事本、Electron 五类空白测试窗口中分别按一次 `Ctrl+Alt+F8`，每次测试 50 轮，完成后再换窗口；最后切到另一窗口按 `Ctrl+Alt+F9` 检查上一个窗口离开后的回读并退出。核对 `source_tested`、`source_fail`、`mode_fail`、`restored`、`departed_readable` 与 `departed_match`。未安装第二个布局时不能把跳过的输入源实验计为通过；遇到 `restored=0` 先检查原输入模式，回读结果仍须以实际打字为准。
+
+### Windows 11 24H2 非抢焦点真机实测（2026-12-16）
+
+环境为 Windows 11 24H2（Build `10.0.26100.4349`），编译工具为 Zig `0.17.1` 与 Rust `1.97.0`（`x86_64-pc-windows-gnu`）。因宿主有活跃桌面会话，本轮仅执行不创建前台窗口、不发键的只读预检与原生 NTFS 文件系统测试：
+
+- **TSF / IMM 只读预检（已验证）**：将 `TypePilot-Windows-Probe.exe` 放入系统临时目录执行 `--inspect`，热启动耗时 53 ms，退出码 0（`inspect_ok=1`）。宿主仅安装 1 个键盘布局 `0x08040804`（`hkl_count=1`），`per_window_pref_bit=0` 且 `spi_thread_local_ime=0`。TSF 启用项共 2 条（`tsf_enabled_count=2`）：微软拼音（`lang=0x0804`，`kbd=1`）属于键盘类别；「触控输入更正」（`lang=0x0000`，`kbd=0`）为无语言代码的系统辅助组件，正式输入源目录须按 `GUID_TFCAT_TIP_KEYBOARD` 且 `langid != 0` 过滤。两次只读采样在前台 `Chrome_WidgetWin_1`（`ime_wnd=1`、`ime_readable=1`）下分别读到 `open=1, conv=0x0`（英文输入模式）与 `open=1, conv=0x401`（中文输入模式），证实微软拼音在单布局下保持 `open=1`、通过 `IME_CMODE_NATIVE` 位区分输入模式。
+- **`crates/pilot` 原生 NTFS 单测与基准（已验证）**：在 Windows 11 原生 NTFS 临时目录直接运行 `x86_64-pc-windows-gnu` 测试二进制，1 项 Windows 重解析点（NTFS 目录联接 `mklink /J`）拦截单测与 21 项行为单测（含 `rules_are_atomic_serialized_and_validated`、`windows_chrome_regions_and_target_mode_keys_round_trip`、`per_thread_departure_*`、`panel_view_model_*`）全部通过，耗时共 0.07 秒。重解析点替换规则、锁文件与临时文件均被拒绝且未触碰目标目录；`SHARE_ALL` 读句柄打开期间连续原子替换、外部无 `FILE_SHARE_DELETE` 句柄触发 `ERROR_ACCESS_DENIED (5)` 后的退避重试均通过。原生 `rules` 基准在 10、1,000、10,000 条规则下 p50 均为 200 ns，p95 均为 300 ns。
+- **未验证边界（`UNVERIFIED`）**：首轮预检时未运行多宿主切换与面板对比，后续进展见下一小节；桌面解锁后的前台物理 `SendInput` 首字实打与多布局输入源切换仍为 `UNVERIFIED`。空闲解锁桌面下切换到中文输入源后，可在仓库根目录执行以下一行命令补跑首字实打实验：
+
+```powershell
+.\target\TypePilot-Windows-Probe.exe --self-test 200
+```
+
+### Windows 11 24H2 五类宿主切换、非前台回读与面板框架实测（2026-12-17）
+
+在同一台 Windows 11 24H2（Build `10.0.26100.4349`，4K 200% 缩放 = `192` DPI）真机上，以不干扰已有窗口的方式拉起独立空白测试宿主与候选面板原型，完成 Spike 2 多宿主切换/离开回读与 Spike 4 面板框架实测：
+
+- **非前台窗口离开回读与权限边界（已验证）**：对同完整性级别（Medium IL）的所有非前台可见窗口（涵盖浏览器、Electron、资源管理器、`ApplicationFrameHost.exe` 等）发送 50 ms 超时的 `IMC_GETOPENSTATUS` 与 `IMC_GETCONVERSIONMODE`，100% 返回真实状态码，双消息合计耗时 `52–145 μs`（`0.05–0.15 ms`），远低于 `spec.md` 的 5 ms 预算。窗口一旦失去前台激活，其线程 `GetGUIThreadInfo(tid).hwndFocus` 会被系统置为 `NULL`，因此常驻核心必须在进入窗口时缓存解析后的真实焦点目标 `HWND`，离开时直接对该缓存句柄调用 `ImmGetDefaultIMEWnd` 回读。高完整性级别（管理员进程）在 `1.7–4.1 μs` 内立即返回 `0`（`ERROR_ACCESS_DENIED`），后台挂起 UWP 在 `2.0 μs` 内返回 `0`，均无阻塞。
+- **Chrome 158 默认 UIA 地址栏暴露（已验证）**：在未触发网页 DOM 无障碍树（测试页内表单控件未出现在 UIA 树中，零网页无障碍开销）的默认状态下，Chrome `158.0.8127.108` 原生 Views UIA 树直接暴露地址栏编辑控件（类名 `OmniboxViewViews`），证明 Windows 端可在按需开启 Chrome 区域规则时经 UIA 区分地址栏与网页。
+- **五类宿主 50 轮微软拼音输入模式切换与回读（回读已验证，真实首字仍为 `UNVERIFIED`）**：宿主当前仅安装单布局 `0x08040804` 微软拼音（`source_tested=0`），各宿主连续 50 轮切换输入模式并核对回读与离开回读：
+
+| 宿主类别 | 顶层窗口类名 → 实际 IME 目标类名 | 轮数 / `mode_fail` | 调用 `p50` / `p95` | 非前台离开回读 | 关键实现约束 |
+| --- | --- | --- | --- | --- | --- |
+| 普通 Win32 编辑窗 | `TypePilotBlankWin32Host` → `EDIT` | 50 / 0（`restored=1`） | `0.044 ms` / `0.150 ms` | `readable=1` | 顶层与编辑子窗口同线程、同 IME 句柄 |
+| Win11 新版记事本（`11.2609`） | `Notepad` → `RichEditD2DPT` | 50 / 0（`restored=1`） | `0.044 ms` / `0.104 ms` | `readable=1` | 顶层 `Notepad` 与 XAML Island 在外壳线程，编辑区 `RichEditD2DPT` 在另一独立线程且拥有独立 `Default IME` 句柄，必须穿透至可见 `RichEditD2DPT` |
+| Windows Terminal（`1.25.3131`） | `CASCADIA_HOSTING_WINDOW_CLASS` → `Windows.UI.Input.InputSite.WindowClass` | 50 / 0（`restored=1`） | `0.117 ms` / `0.290 ms` | `readable=1` | 顶层与 `InputSite` 同线程共用同一 IME 句柄 |
+| UWP 计算器（`11.2607`） | `ApplicationFrameWindow` → `Windows.UI.Core.CoreWindow` | 50 / 0（`restored=1`） | `0.073 ms` / `0.496 ms` | `readable=1` | 激活态优先取 `GetGUIThreadInfo` 焦点窗口，回退遍历子窗口穿透 `CoreWindow` |
+| 独立空白 Chrome 158 与后台 Electron | `Chrome_WidgetWin_1`（含 `Chrome_RenderWidgetHostHWND`） | 50 / 0（`restored=1`） | `0.073 ms` / `0.142 ms` | `readable=1`（Electron `0.123 ms`） | 顶层与 `Chrome_RenderWidgetHostHWND` 同线程同 IME 句柄；`Intermediate D3D Window` 属独立合成线程，不可作 IME 目标 |
+
+- **早期测试的锁屏限制（后续已在 Chrome 和双布局编辑框补测）**：本次测试期间宿主处于系统锁屏界面（`LockApp.exe` 持有前台锁），前台物理按键注入被系统拒绝；改用后台 `PostMessage` 投递按键时，消息会绕过前台输入队列上的 TSF `ITfKeystrokeMgr`，即使 `WM_IME_CONTROL` 已切至中文输入模式仍直接落为英文字符 `ni `。后台投递不能检验假切换，故真实首字上屏（汉字 vs `ni `）与多布局输入源切换须在解锁桌面补跑确认。
+- **Spike 4 面板 UI 框架真机对比（已验证，选定 Native Shell `0.9.0`）**：在 `x86_64-pc-windows-gnu`（Rust `1.97.0` + Zig `0.17.1`，`strip = "symbols"`，零 MSVC 与零外部 MinGW 运行时 DLL）下构建同等 `772 × 524` 朱橙侧栏中文面板并在 4K 200% DPI 下实测：
+
+| 指标 | Native Shell `=0.9.0` | Slint `1.19.1`（`renderer-femtovg`） | Slint `1.19.1`（`renderer-software`） |
+| --- | --- | --- | --- |
+| 单文件 `.exe` 体积 | `33,018,368` B（`31.49 MiB`） | `22,793,728` B（`21.74 MiB`） | `22,965,760` B（`21.90 MiB`） |
+| `Cargo.lock` 总包数 | `231` | `538` | `534` |
+| 冷启动首帧可见耗时（预算 `≤ 500 ms`） | `335.65 ms` | `234.13 ms` | `32.45 ms` |
+| 热启动首帧中位数 | `218.9 ms`（`209.54–240.46 ms`） | `195.5 ms`（`179.84–220.89 ms`） | `26.9 ms`（`26.73–30.22 ms`） |
+| 专用工作集（非共享页） | `18.81–19.02 MiB` | 热稳态 `40.24–40.53 MiB`（首次 `84.64 MiB`） | `9.10–9.19 MiB` |
+| 4K 200% 渲染与无边框/UIA | DirectWrite 中文与矢量线图标锐利无缺字；`DWMWA_CLOAK` 无首帧白闪；`TitleBarStyle::Hidden` 保留原生 `─ □ ✕` 按钮与完整 UIA 无障碍树 | Unicode 符号缺字留空；`no-frame` 丢失原生窗口按钮；UIA 枚举超时且后台被遮挡时 `PrintWindow` 无法截图 | Unicode 符号缺字留空；`no-frame` 丢失原生窗口按钮；自定义交互区默认缺少 UIA 节点 |
+
+据此选定 Native Shell `0.9.0` 实现 `platforms/windows/panel`。Windows 原生 `─ □ ✕` 按钮位于右上角（约 `138 × 32` 点），右栏顶部须预留 `32–36` 点安全内边距以避免与右上角操作按钮重叠。
+
+### Windows 核心、面板与安装器的改前基线（2026-12-17）
+
+`platforms/windows/` 作为独立 Cargo Workspace（包含 `common`、`core`、`panel`、`installer`，由 `platforms/windows/build-windows.sh` 一键执行格式、单测、零警告 Clippy 与发布构建，不改动根 `Cargo.lock`）在 Windows 11 24H2 真机完成以下验收：
+
+- **常驻核心开销、单实例互斥与退出协调（已验证）**：`typepilot.exe` 体积为 `1,523,200` B（`1.45 MiB`），零外部第三方 crate、零外部运行时 DLL。隔离数据目录下空闲专用工作集为 `1.38 MiB`（`1.45 MB`，总工作集 `13.03 MiB`），低于 `30 MB` 上限。使用第二个隔离数据目录重复启动第二实例时，在 `20.2 ms` 内退出码 `0` 退出且未写入第二目录启动标记；带 `--open-panel` 参数重复启动时会自动前置或拉起设置面板。向主窗口发送 `WM_CLOSE` 时，核心同步保存状态、置位 `Local\TypePilotPanelQuit` 通知面板关闭并在 `20.2 ms` 内干净退出。切入面板自身窗口时先退订 Chrome UIA 并结算上一个应用的离开记忆，不在面板内部产生额外计数；针对部分宿主窗口 `WM_ACTIVATE` 初始化滞后重置输入模式的情况，焦点切换后在 `+35 ms` 与 `+60 ms` 做幂等复核。
+- **PE 图标、`VERSIONINFO` 与 `asInvoker` 清单嵌入（已验证）**：`typepilot.exe`、`typepilot-panel.exe`、`TypePilot-win-Setup.exe` 与 `uninstall.exe` 均在构建期嵌入 7 档多尺寸品牌图标（`16/24/32/48/64/128` 未压缩 32-bit BGRA DIB + `256` PNG）、`RT_VERSION` 版本元数据及 `asInvoker` + `PerMonitorV2` 清单。真机启动 `typepilot-panel.exe` 后回读 `WM_GETICON`（大小图标）、窗口类图标与 `ExtractAssociatedIconW` 五路句柄均非空有效，4K 200% DPI 下右栏 `36` 点顶部安全区与右上角原生窗口按钮零重叠。
+- **单文件安装与卸载器 `TypePilot-win-Setup.exe`（已验证）**：`platforms/windows/installer` 将 `typepilot.exe`、`typepilot-panel.exe` 与 `TypePilot.ico` 打包为单文件安装程序（输出至 `platforms/windows/build/releases/TypePilot-win-Setup.exe`）。启动首步将工作目录切至 `%TEMP%`，兼容从 WSL 或网络共享 UNC 路径直接运行；支持 200% 高 DPI 图形界面一键安装、`--silent` / `/S` 静默安装与 `--uninstall` 自清理卸载。运行 `platforms/windows/install-local.sh` 可将无 `Zone.Identifier` 标记的安装包同步至当前 Windows 用户 `Downloads` 目录并完成本机部署（安装至 `%LOCALAPPDATA%\Programs\TypePilot`，创建绑定 `app.typepilot.panel` 的桌面与开始菜单快捷方式，写入 `HKCU` 卸载项并拉起后台常驻 `typepilot.exe`）。
+
+### Windows 安装、设置与 Chrome 复测（2026-12-17）
+
+[Windows 0.2.0 社区预览版](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.2.0) 在 Windows 11 24H2、x64、200% 缩放上复测。浏览器为 Chrome 158，输入法为微软拼音。前一节保留改前基线。原来只有微软拼音，双布局实验中临时加载美式键盘。
+
+#### 切换和实际输入
+
+1. 在独立空白测试页进入网页输入框，再进入原生地址栏。旧版从中文 `0x401` 只清除 `IME_CMODE_NATIVE`，短暂读到 `0x400`。约 2–5 ms 后，微软拼音回到中文。即时回读会把这次失败算成成功。
+2. 微软拼音切到英文时同时清除 `IME_CMODE_SYMBOL`，保留其他位。在该机上，`0x0` 在 480 ms 观察期内保持英文。切中文时写入 `0x401`。其他输入法不套用这组符号位。写入后在 35 ms 复核一次。
+3. 旧常驻程序与隔离测试程序同时响应焦点时，一批 30 次切换有 5 次又变回中文。这批结果不能用来判断单实例。复测要先确认只有一个程序处理测试窗口。
+
+实测时关闭其他常驻副本。隔离核心仅响应专用窗口，只有地址栏指定英文，应用与网页都没有其他偏好。网页输入框以中文开始。聚焦地址栏后输入 `ni` 和空格，实际得到字母 `ni` 和一个尾随空格。一次转到网页时失去焦点，测试立即停止。重新确认专用窗口后从地址栏返回网页，重复按键，实际得到「你」。全程不回车、不提交。两次结果分别来自通过保护检查的独立操作，未据此推算连续切换成功率。
+
+在专用 Win32 编辑框中，用实际的 Windows 切换模块、焦点线程和系统按键测试两种键盘布局。美式键盘 25 次均得到字母与空格，微软拼音 25 次均得到单个中文字符。共 50 次，首字不匹配 0 次。结束后恢复输入模式、卸载临时布局并核对布局列表与语言列表。此结果只覆盖该窗口和这两种布局。
+
+模拟实验另测 500 次地址栏往返、300 条同区域通知、旧定时器、切换失败、窗口失焦和布局变化。输入法写入失败时最多再试一次，切走后不补写。上述实验只验证控制逻辑。
+
+#### 安装和保留设置
+
+| 验收场景 | 实测结果 |
+| --- | --- |
+| 发布构建 | 在独立的 Windows 标签源码上运行 `platforms/windows/build-windows.sh all`。格式、Clippy、46 项宿主测试和 54 项 Windows 原生测试均通过。两组有重叠。根 `Cargo.lock` 未变。推送前的 `cargo check --locked --workspace --target x86_64-pc-windows-gnu` 也通过。 |
+| 单文件安装包 | 从 36,681,216 B 降至 16,005,912 B，减少 56.36%。三个程序均有 7 档图标、`asInvoker` 和 `PerMonitorV2`。Windows 文件属性、数值资源与应用清单均核对了 0.2.0 版本。 |
+| 首次安装和重装 | 在隔离目录和测试注册表下，检查登录启动与桌面快捷方式的开关组合。未指定选项时保留原值。开始菜单指向常驻程序并附带 `--open-panel`。取消「安装后打开设置」触发后台启动，`--no-launch` 禁止启动。 |
+| 升级失败 | 隔离目录中锁定第二个目标文件，升级与卸载均报错。旧程序、快捷方式和用户数据保持原状。损坏的可执行文件在退出旧版前被拒绝。新版立即退出、启动后无窗口且不回应两种情况下，旧文件和注册信息均恢复，旧常驻程序重新启动。 |
+| 启动超时 | 修复前用 17 秒不回应的测试程序复现，安装器返回后新版仍在运行，旧文件未恢复。改用本次创建的子进程句柄后，同一场景返回时子进程已退出，旧版已重新运行，遗留备份为 0。 |
+| 卸载 | 默认保留规则和统计。显式清除只移除已知文件。自卸载后未知文件仍在，程序、快捷方式和卸载登记均移除。 |
+| 登录启动 | 首次安装不勾选。开启后再次打开 0.2.0 安装器，选项保持勾选。隔离注册表另验关闭、保留和失败回退。升级后从 Windows 的 `Win32_StartupCommand` 查询到 1 项匹配的 TypePilot 命令。它带 `--no-first-panel` 参数，指向当前安装的 0.2.0。未发现禁用记录。正常退出后，用已核对的启动命令重新运行，只出现一个常驻进程，没有打开设置面板。未重启电脑或重新登录实测。 |
+| 本机更新 | 安装脚本拒绝错误摘要，保留已有的不同内容同名下载。用签名包从 0.1.0 更新到 0.2.0。常驻程序、面板、卸载器与构建产物逐字节相同。升级前后的规则、登录启动命令、快捷方式、应用记忆与各天统计均相同。该比对范围仅为最终安装前后。 |
+
+#### 签名和更新
+
+| 验收场景 | 实测结果 |
+| --- | --- |
+| 代码签名 | 对固定自签证书检查 Authenticode，并用系统 CA 检查 RFC 3161 时间戳。三个程序通过。Windows 找到了同一个签名者和时间戳。默认信任策略显示 `UnknownError`，证书未加入根或受信任发布者存储。 |
+| 文件完整性 | 从安装器定位并解压两份载荷，两者均与签名后的独立程序完全相同。安装后 `ThirdPartyNotices.txt` 也与对应源码一致。用内置公钥独立验证 Ed25519 清单，通过。更改版本后验签失败。 |
+| 更新入口 | 在隔离配置中验证手动检查、无 Windows 版本、已是最新版、离线错误、取消与新版确认。慢响应时的 4 帧截图只在进度条内出现像素变化，标题、正文与取消按钮位移为 0。 |
+| 更新开关 | 默认关闭。开启后离线请求一次，24 小时内再次触发没有发请求。关闭后也没有发请求。错误的更新参数不会进入卸载程序。 |
+| 升级演练 | 用临时密钥、独立目录和模拟发布源从 0.1.1 自动更新到 0.2.0，校验新文件、进程和原配置。清单和程序分别翻转一位时，更新均被拒绝且旧版未退出。另测旧版本、重复安装和卸载后迟到的安装任务，均未替换程序。 |
+| 发布后 | 使用 Windows 更新器的 WinHTTP 与验签模块发现 `windows-v0.2.0`，校验公开安装包 16,005,912 B。匿名下载三个发布附件，与本地发布文件逐字节一致。macOS 的 `latest` 入口仍为 `v0.1.0`，DMG、更新清单和摘要与发布前相同。 |
+
+[下载文件](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.2.0/TypePilot-win-Setup.exe)的 SHA-256 为 `d397199bb2bb6637d727a49861f20c735f39bdaa554696363ea3159e3c993eca`。社区版使用自签证书，SmartScreen 可能提示风险。没有在干净的第三方电脑上验证首次下载体验。
+
+#### 面板与开销
+
+| 验收场景 | 实测结果 |
+| --- | --- |
+| 入口和空数据 | 二次打开复用一个面板。首次使用提示从右侧选择。搜索 `NOTEPAD.EXE` 找到记事本。没有匹配时可从磁盘选择。 |
+| Chrome | 只指定地址栏并且没有其他偏好时，网页显示「恢复原模式」。应用已记住英文时，网页显示「跟随应用 · 英文」。点击「用中文」后，测试规则中的地址栏仍是英文，网页单独变为中文。 |
+| 损坏和写入失败 | 损坏规则文件时显示错误，修复后自动刷新。不可写时显示保存失败。测试资料与本机设置分开。 |
+| 慢加载 | 测试副本将应用扫描延迟 2,000 ms。5 个控件快照中，前 3 个显示读取提示，后 2 个显示记事本。弹窗位置与大小保持不变。读取阶段的逐帧画面未能单独截取，像素变化为 `UNVERIFIED`。保存延迟 1,450 ms 时禁用重复操作，完成后显示保存值。14 帧里应用名、地址栏标签和侧栏没有移动。 |
+| 安装进度 | 测试副本加入 1,150 ms 延迟。改前一次 19 帧中有一帧缺少说明、路径和状态。改用双缓冲后，打开设置和仅后台启动各 8 帧，窗口均为 1,004 × 712 像素。逐帧比较标题、说明和路径区域，位移为 0 像素，状态从更新中变为完成。 |
+| 常驻程序 | 签名版 `typepilot.exe` 为 1,689,880 B。采样 5.02 秒，进程 CPU 计时增量 0 ms。专用工作集 1.38 MiB，总工作集 12.74 MiB。 |
+| 设置面板 | 签名版 `typepilot-panel.exe` 为 33,814,808 B。独立设置目录启动，单次到 `WaitForInputIdle` 返回 416 ms。采样 5.02 秒，进程 CPU 计时增量 0 ms，专用工作集 21.28 MiB。关窗后面板退出，核心继续运行。 |
+
+内存按 [PROCESS_MEMORY_COUNTERS_EX2](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters_ex2) 读取。采样只代表对应时段。`WaitForInputIdle` 不能证明首帧可操作。第三方输入法、其余宿主的实际首字、Chrome 连续 100 次往返和持续负载仍为 `UNVERIFIED`。
+
+### Windows 0.3.0 社区预览版（2026-12-18）
+
+在 Windows 11 x64 上，从 0.2.0 的更新入口安装了 [0.3.0](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.3.0)。再次从「设置」检查更新，提示已是最新版。升级前后规则文件的 SHA-256 一致，登录启动和自动更新选择保持不变。关闭面板后只有一个新版常驻进程。
+
+在隔离目录中首次安装，开机自启和自动更新默认都关闭。开启自动更新后，用计数器代替下载，首次模拟登录启动时检查一次，立即重启应用没有重复检查。将上次检查时间前移 86,401 秒后再次启动，累计检查两次。直接打开面板没有触发检查。
+
+本次没有注销、重启电脑、实际等待 24 小时或验证休眠唤醒。首字和双布局测试沿用上面的记录。
 
 ## 社区版发布前检查
 
@@ -222,4 +343,4 @@ zig cc -target x86_64-windows-gnu -O2 -s spikes/windows.c -limm32 -luser32 -o ta
 3. 运行 `scripts/verify.sh` 和 `scripts/prepare-release.sh`。后一条命令先运行 `diagnose --strict`，再用 Cargo 版本号构建 Apple 芯片版本。工具核对主程序与面板的版本、更新开关和库验证例外，然后打包、验签并检查 GitHub 历史记录。命令不会提交、推送、打标签或发布。
 4. 发布前核对 `build/` 中的 DMG、版本 ZIP、`appcast.xml`、校验值和双语说明。确认待发布源码和安装包来自同一份代码。公开升级地址固定为 `https://github.com/Adonis0123/typepilot/releases/latest/download/appcast.xml`。
 
-`scripts/prepare-macos.py` 只接受与上游 Swift 包描述中 SHA-256 一致的 Sparkle 压缩包。更新 Rust 依赖后，重新用 cargo-about 0.9.3 按 Apple Silicon 工作区生成依赖清单，排除测试与构建依赖。校对缺少原文的上游项目后更新 `Resources/ThirdPartyNotices.txt`。
+`scripts/prepare-macos.py` 只接受与上游 Swift 包描述中 SHA-256 一致的 Sparkle 压缩包。更新 Rust 依赖后，重新用 cargo-about 0.9.3 按 Apple Silicon 工作区生成依赖清单，排除测试与构建依赖。校对缺少原文的上游项目后更新 `platforms/macos/Resources/ThirdPartyNotices.txt`。

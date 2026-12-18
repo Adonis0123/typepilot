@@ -1,6 +1,6 @@
-# 实现方案（草稿）
+# 实现方案
 
-状态：方向已定，2026-12-15。标 `UNVERIFIED` 的项和延迟、内存目标等 Spike 实测。术语见 [GLOSSARY.md](../GLOSSARY.md)，证据见 [调研结论](research/2026-12-15-findings.md)。
+状态：macOS v0.1.0 已发布；2026-12-16 至 17 日落地跨平台共享深核与 `platforms/windows/{common,core,panel,installer}` 独立工作区（[ADR 0003](adr/0003-shared-core-split-platform-shells.md)），并在 Windows 11 24H2 完成真机实测。标 `UNVERIFIED` 的项见[验收记录](acceptance.md)。术语见 [GLOSSARY.md](../GLOSSARY.md)，证据见 [调研结论](research/2026-12-15-findings.md)。
 
 ## 1. 目标与验收
 
@@ -43,7 +43,7 @@
 2. 离开时读一次当前状态，和第 1 步比对。不同就认为用户手动换过，记给刚离开的应用。
 3. 期间出现过密码框就不记，因为系统会强制换成英文，那不是用户选的。
 
-这样不需要轮询。macOS 的输入源默认是全局的，离开后马上读仍然有效。系统设置里的「自动切换到文稿的输入法」会让每个文稿各记各的，可能抢先改掉状态：Spike 0 要在它打开和关闭时各测一遍。Windows 的输入模式按线程保存，离开后能否读到旧窗口的值，`UNVERIFIED`，由 Spike 2 回答。
+这样不需要轮询。macOS 的输入源默认是全局的，离开后马上读仍然有效。系统设置里的「自动切换到文稿的输入法」会让每个文稿各记各的，可能抢先改掉状态：Spike 0 要在它打开和关闭时各测一遍。Windows 的输入模式按线程保存，离开旧窗口后的状态与进入新窗口的初始状态不一定相同，且高权限或已销毁的旧窗口可能不可读；因此共享状态机拆开离开态（`departed: Option<Target>`）与进入态（`entered: Target`），旧窗口读不到时不学习（[ADR 0003](adr/0003-shared-core-split-platform-shells.md)）。Windows 11 24H2 真机已验证：进入窗口时缓存解析后的焦点目标 `HWND`，离开后对同完整性级别非前台窗口跨进程回读仅需 `0.05–0.15 ms`。
 
 ## 3. 热路径
 
@@ -67,7 +67,7 @@ flowchart LR
 | 读当前输入源 | < 0.1 ms | 本机 200 次都低于 0.001 ms（macOS 27.2.1） |
 | 切换（主路径） | ≤ 8 ms | 专用前台窗口实打 200 次，中位数 7.46 ms，p95 为 15.09 ms。超过本环节预算。 |
 | 切换（macOS 回退路径） | 80–150 ms | 他人数字：Input Source Pro 用 80 ms，macism 默认 150 ms |
-| 离开时读旧应用的状态（自动模式） | < 0.1 ms（macOS）；Windows ≤ 5 ms | macOS 同上一行的实测；Windows `UNVERIFIED` |
+| 离开时读旧应用的状态（自动模式） | < 0.1 ms（macOS）；Windows ≤ 5 ms | macOS 同上一行的实测；Windows 11 24H2 非前台缓存句柄回读 0.05–0.15 ms（同完整性级别） |
 | 写统计 | 0（不在热路径） | 先进内存，空闲时批量写文件 |
 
 硬性规则：
@@ -98,36 +98,45 @@ flowchart LR
 
 ## 5. Windows
 
-这一节全部来自文档和他人源码，没有在真机运行过。Spike 2 通过之前，不承诺“两端通用”。
+Windows 11 24H2 已实测 `WM_IME_CONTROL` 模式切换、窗口离开前台后的回读、Chrome 158 地址栏识别和面板框架。实际首字的验证范围见下方限制和[验收记录](acceptance.md)。
 
-**和 macOS 的本质差别**：这里假设很多人只装一个微软拼音，靠 Shift 切中英；这是设计前提，没有统计数据。所以输入目标必须能表达“微软拼音 + 英文模式”。
+**和 macOS 的本质差别**：这里假设很多人只装一个微软拼音，靠 Shift 切中英；这是设计前提，没有统计数据。所以输入目标必须能表达“微软拼音 + 英文模式”。Windows 应用标识统一规范化为全小写 `.exe` 文件名（如 `chrome.exe`、`windowsterminal.exe`、`notepad.exe`）。
 
-**监听**：`SetWinEventHook(EVENT_SYSTEM_FOREGROUND, WINEVENT_OUTOFCONTEXT)`。UWP 应用的外壳是 `ApplicationFrameHost.exe`，要再找子窗口才能得到真实进程。
+**监听与焦点穿透**：`SetWinEventHook(EVENT_SYSTEM_FOREGROUND, WINEVENT_OUTOFCONTEXT)` 配合 `EVENT_SYSTEM_DESKTOPSWITCH`（锁屏/安全桌面时暂停并失效当前会话）。UWP 应用外壳 `ApplicationFrameWindow` 须穿透至 `Windows.UI.Core.CoreWindow`，Windows 11 新版记事本顶层 `Notepad` 须穿透至独立线程上的可见 `RichEditD2DPT` 子窗口，并在进入时缓存该焦点 `HWND` 供离开后跨进程回读。
 
-**切换顺序**：
+### 切换顺序
 
-1. 输入源不同：向焦点窗口投递 `WM_INPUTLANGCHANGEREQUEST`。
-2. 输入模式不同：用 `SendMessageTimeoutW` 发 `WM_IME_CONTROL`，设置开关状态和转换模式，超时 50 ms。
-3. 回读不一致：换一种写法再试一次，仍失败就记录，不循环重试。
+1. 先按前台窗口、焦点控件、进程和线程确认目标。输入源不同时，只有键盘布局能唯一对应目标，才向焦点窗口投递 `WM_INPUTLANGCHANGEREQUEST`。35 ms 后确认输入源，禁止对整个登录会话切换。
+2. 输入模式不同时，通过 `SendMessageTimeoutW` 发 `WM_IME_CONTROL`，每次最多等 50 ms。微软拼音切英文时同时清除本地语言位和符号位，切中文时同时设回。其余输入法保留自己的符号位。
+3. 即时回读失败时允许一次备用写法。即时回读匹配后，35 ms 后只读确认。刚进入应用或区域时已经匹配，也只复核一次，防止 Windows 的迟到状态把模式改回去。用户有新输入或焦点变化时，不再补写。每次定时器都用新编号。
+4. 请求失败不学习。已经投递但用户切走时，丢弃未确认的布局请求，保留手动选择。无法判断区域就不切换。
+
+### 安装与更新
+
+双击 `TypePilot-win-Setup.exe`，安装器会沿用原有的桌面快捷方式和登录启动选择。首次默认创建桌面快捷方式并打开设置，登录启动由用户选择。取消「安装后打开设置」只启动后台程序。脚本可传 `--no-launch` 暂不启动。卸载默认保留规则和统计。
+
+Windows 0.3.0 社区预览版可在「设置」中管理开机自启和自动更新，也可从面板或托盘手动检查更新。自动更新默认关闭。开启后，后台启动或电脑唤醒时每 24 小时最多检查一次。打开设置面板不会触发自动检查。更新器验证 Ed25519 签名、版本、平台、有效期、长度和摘要。确认新版启动后才删除备份。替换、注册或启动失败时恢复旧版。详见 [Windows 架构](architecture/2026-12-17-windows.md)。
 
 **已知限制**：
 
-- 管理员权限的窗口可能收不到消息，`UNVERIFIED`。不默认要求以管理员身份运行。
-- 新版记事本、Windows Terminal、UWP、搜狗和微信输入法都要逐个测。
-- 未签名的安装包会触发 SmartScreen 警告。
+- 管理员权限（High IL）的窗口受 UIPI 限制，普通权限核心向其查询或发消息会在约 2–4 μs 内返回 `ERROR_ACCESS_DENIED`；不默认要求以管理员身份运行。
+- 普通 Win32、新版记事本、Windows Terminal、UWP、Chrome 158 与 Electron 各通过 50 轮模式回读。Chrome 地址栏、网页以及独立 Win32 编辑框的双布局测试已核对实际首字。其余宿主的首字和搜狗、微信输入法兼容性仍为 `UNVERIFIED`。
+- 安装器使用 `asInvoker`，安装到当前用户的 `%LOCALAPPDATA%\Programs\TypePilot`，无需管理员权限。安装器和两个程序均使用自签证书。Windows 默认不信任该证书，SmartScreen 可能提示风险。
 
 ## 6. Chrome 的地址栏和网页
 
 | 方式 | 能否识别地址栏 | 能否按网址设规则 | 代价 |
 | --- | --- | --- | --- |
-| 系统辅助功能（推荐） | macOS 能，已有先例；Windows `UNVERIFIED` | 能读到，但要额外查询 | macOS 需要授权；可能让 Chrome 变慢 |
+| 系统辅助功能（推荐） | macOS 与 Windows（Chrome 158 默认 UIA）均能识别 | 能读到，但要额外查询 | macOS 需要授权；可能让 Chrome 变慢 |
 | Chrome 扩展 | 不能，没有地址栏焦点事件 | 能 | 要多装一个扩展和一个通信程序 |
 
 第一版只用系统辅助功能，不做扩展。
 
 要守住的线：**不为了识别地址栏而打开 Chrome 的完整无障碍树**（`AXEnhancedUserInterface`），因为 Chromium 官方说明它会拖慢浏览器。如果 Spike 1 证明不打开就认不出地址栏，这个功能改为默认关闭，并写明代价。
 
-分区默认关闭。首次注册观察者在后台进行，超时 50 ms。收到焦点事件后合并相邻通知，等待 6 ms 再查询。这个等待和 2 ms 的查询预算分开计时。识别地址栏时同时核对 Chrome 的原生层级，以免网页同名样式触发地址栏规则。只保留当前观察者最近确认的两个辅助功能对象，离开 Chrome 时清空，间隔超过 3 秒的下一次事件重新查询。不保存文字、网址或窗口标题。实测范围见[验收记录](acceptance.md)。
+分区默认关闭。macOS 在后台注册观察者，超时 50 ms。焦点事件合并 6 ms，另有 2 ms 的查询预算。Windows 用 `SetWinEventHook` 限定前台 Chrome 进程。收到原生网页子窗口的焦点事件可直接确定网页，其余情况在后台通过 UI Automation 检查控件类型和层级。原生地址栏必须属于当前窗口的工具栏。单次连接与事务上限各 50 ms。只缓存最近两个控件标识，3 秒后或离开 Chrome 时失效。两个平台都不保存窗口标题、网址或输入内容。
+
+Windows 只设置了地址栏时，网页按应用规则、全局设置、自动记忆的优先级选取目标。没有这些设置，回到同一窗口的网页时恢复本次进入地址栏前的模式。仅在上次切换成功且当前仍是程序设定的目标时才恢复。用户手动改过、切换窗口或区域识别不确定时，不能猜测中文或英文。实测范围见[验收记录](acceptance.md)。
 
 「输入框」只分两态：焦点在地址栏是一个区域，其余都算网页。网页里没点进输入框时，也按网页规则切换。不识别网页里的具体输入框。
 
@@ -155,13 +164,13 @@ flowchart TB
 
 | 路线 | 优点 | 缺点 |
 | --- | --- | --- |
-| **A. Rust 核心 + 独立面板（推荐）** | 规则、统计、界面只写一份；常驻部分最小 | 两个可执行文件要一起签名和更新 |
+| **A. 单仓三层：纯 Rust 共享深核 + 双端外壳分治（推荐）** | 规则引擎、跨平台存储与面板视图模型只写一份；两端事件循环、打包与面板框架自治，互不破坏 | 两个可执行文件要一起签名和更新；若两端选用不同面板框架，两页视图需各自同步 |
 | B. Rust 单进程，界面内嵌 | 打包最简单 | 打开过面板后内存不一定归还；框架绑死核心 |
 | C. 两端各写一套原生（Swift + C#） | 系统接口最顺手 | 所有功能写两遍，行为容易不一致 |
 
-面板框架首选 [Native Shell](https://github.com/longbridge/native-shell)，备选 Slint。理由和数字见调研结论。Native Shell 2026-10-14 才建仓，未到 1.0，所以只放在可替换的面板里，不进核心。
+macOS 与 Windows 面板均采用 [Native Shell](https://github.com/longbridge/nsh) `0.9.0` 并共享同一份 `crates/pilot` 视图模型（Windows 11 4K 200% DPI Spike 4 实测冷启动首帧 `335.65 ms`、专用工作集 `18.8–19.0 MiB`，DirectWrite 中文与无边框原生标题栏按钮表现优于 [Slint](https://github.com/slint-ui/slint) `1.19.1`；Windows 右栏顶部预留安全间距避让右上角原生窗口按钮）。`platforms/windows/` 作为独立 Cargo Workspace 引用 `crates/pilot`，保持根 `Cargo.lock` 摘要不变。
 
-已定为路线 A，见 [ADR 0001](adr/0001-panel-in-a-separate-process.md)。许可证为 GPL-3.0，见 [ADR 0002](adr/0002-gpl-3-license.md)。
+已定为双进程架构（[ADR 0001](adr/0001-panel-in-a-separate-process.md)）、GPL-3.0 许可证（[ADR 0002](adr/0002-gpl-3-license.md)）与共享深核加双端外壳分治（[ADR 0003](adr/0003-shared-core-split-platform-shells.md)，目标结构见[跨平台代码组织快照](architecture/2026-12-16-cross-platform.md)）。
 
 ## 8. 统计口径
 
@@ -186,17 +195,17 @@ flowchart TB
 
 明确不做：账号和云同步、Linux、外观可定制的切换提示、简繁切换、Vim 插件。
 
-## 10. Spike（写正式代码之前）
+## 10. Spike（写对应平台正式代码之前）
 
-| 编号 | 要回答的问题 | 通过标准 | 不通过怎么办 |
+| 编号 | 要回答的问题 | 通过标准 | 状态与不通过退路 |
 | --- | --- | --- | --- |
-| 0 | macOS 27 上切到拼音，假切换还有没有，三种做法各多快 | 主路径 200 次，打出的字全对，p95 ≤ 20 ms；手动换过能记住，密码框不会被误记 | 启用回退，把目标放宽到 150 ms |
-| 1 | 不开完整无障碍树，能否识别 Chrome 地址栏并收到焦点通知 | 地址栏与网页来回点 100 次全对，Chrome CPU 无可见变化 | 功能默认关闭，写明代价 |
-| 2 | Windows 11 上微软拼音的输入源和输入模式能否可靠切换；离开时能否读到旧窗口的输入模式 | 普通窗口、Terminal、UWP、记事本各 50 次，列出失败表 | 缩小支持范围，或 Windows 延后 |
-| 3 | 只有托盘时，核心常驻占多少内存 | ≤ 30 MB，CPU 0% | 找出占用来源，再定目标 |
-| 4 | 面板冷启动时间，Native Shell 与 Slint 对比 | ≤ 500 ms | 换另一个框架 |
+| 0 | macOS 27 上切到拼音，假切换还有没有，三种做法各多快 | 主路径 200 次，打出的字全对，p95 ≤ 20 ms；手动换过能记住，密码框不会被误记 | macOS 已做初轮实测，详见[验收记录](acceptance.md)；不达标则启用回退并放宽到 150 ms |
+| 1 | 不开完整无障碍树，能否识别 Chrome 地址栏并收到焦点通知 | 地址栏与网页来回点 100 次全对，Chrome CPU 无可见变化 | macOS 已实测并默认关闭分区；Windows 11 Chrome 158 已实测默认 UIA 暴露地址栏且不展开网页 DOM 树，已确认实际输入为英文和中文。100 次往返成功率尚未验证 |
+| 2 | Windows 11 上微软拼音与主流中文输入法的输入源和输入模式能否可靠切换；离开时能否读到旧窗口的输入模式 | 补齐实际首字检验、UWP 与新版记事本子窗口穿透、TSF 枚举与每窗口开关对照，普通窗口、Terminal、UWP、记事本、Electron 各 50 次，列出失败表 | 五类宿主各 50 轮模式切换回读 0 失败、非前台离开回读 0.05–0.15 ms；独立 Win32 窗口的双布局输入首字 50/50 正确，其他宿主的实际输入仍需单独核对（见[验收记录](acceptance.md)） |
+| 3 | 只有托盘时，核心常驻占多少内存 | ≤ 30 MB，空闲时 CPU 0% | macOS 实测 15–16 MB。Windows 0.2.0 常驻核心专用工作集 1.38 MiB，5.02 秒内 CPU 计时增量 0 ms。见[采样条件](acceptance.md)。 |
+| 4 | 面板冷启动、高 DPI 与无边框表现，Native Shell 与 Slint 对比 | 首帧 ≤ 500 ms，高 DPI 与缩放无视觉缺陷 | 双端均采用 Native Shell `0.9.0`（Windows 11 4K 200% DPI 实测冷启动首帧 `335.65 ms`、专用工作集 `18.8–19.0 MiB`） |
 
-顺序：0 和 2 先做，它们决定产品能不能做成；然后 1 → 3 → 4。
+顺序：macOS 侧已完成验证并发布 v0.1.0；Windows 侧已完成 Spike 1/2/3/4 真机实测并落地 `platforms/windows/{common,core,panel,installer}`（通过 `platforms/windows/build-windows.sh` 构建、`platforms/windows/install-local.sh` 本地部署）。
 
 ## 11. 平台顺序
 

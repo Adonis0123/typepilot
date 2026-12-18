@@ -1,8 +1,8 @@
 ---
 version: 1
 slug: "crates-panel-src-main-rs"
-primary_target: "crates/panel/src/main.rs"
-related_targets: ["crates/panel/src/picker.rs","crates/panel/src/stats.rs","crates/panel/src/visual.rs","crates/panel/src/model.rs","native/panel.m","scripts/icon.swift","target/TypePilot-design.html"]
+primary_target: "platforms/macos/panel/src/app.rs"
+related_targets: ["platforms/macos/panel/src/main.rs","platforms/macos/panel/src/picker.rs","platforms/macos/panel/src/stats.rs","platforms/macos/panel/src/visual.rs","platforms/macos/panel/src/model.rs","crates/pilot/src/panel_model.rs","platforms/macos/native/panel.m","scripts/icon.swift","target/TypePilot-design.html"]
 ---
 
 # TypePilot · macOS 面板

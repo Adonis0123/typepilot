@@ -1,4 +1,6 @@
 .archify/
 target/
 build/
+platforms/windows/target/
+platforms/windows/build/
 .DS_Store

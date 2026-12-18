@@ -1,28 +1,26 @@
-mod model;
-mod picker;
-mod stats;
-mod visual;
-
-use model::{Command, Model, PICKS, Slot};
+use crate::{
+    model::{self, Command, Model, PROFILE, Slot},
+    picker, stats,
+    visual::*,
+};
 use nsh_base::{popover, switch};
 use nsh_core::{element::desktop, prelude::*};
 use nsh_platform_macos as platform;
 use pilot::CHROME;
 use std::rc::Rc;
-use visual::*;
 
 #[derive(Clone, Copy)]
-struct Controls {
-    cmd: Signal<Option<Command>>,
-    picking: Signal<bool>,
+pub(crate) struct Controls {
+    pub(crate) cmd: Signal<Option<Command>>,
+    pub(crate) picking: Signal<bool>,
 }
 
 impl Controls {
-    fn busy(self) -> bool {
+    pub(crate) fn busy(self) -> bool {
         self.cmd.get().is_some()
     }
 
-    fn send(self, cmd: Command) {
+    pub(crate) fn send(self, cmd: Command) {
         if !self.busy() {
             self.cmd.set(Some(cmd));
         }
@@ -125,7 +123,7 @@ fn sidebar(model: Option<&Model>, ui: Controls, stats: Signal<bool>) -> View {
     rail
 }
 
-fn heading(title: &str, button: impl IntoElement) -> View {
+pub(crate) fn heading(title: &str, button: impl IntoElement) -> View {
     row()
         .h(px(76.))
         .flex_shrink_0()
@@ -267,40 +265,7 @@ fn app_row(model: &Model, id: &str, ui: Controls) -> View {
 }
 
 fn rules(model: &Rc<Model>, ui: Controls) -> View {
-    let mut ids: Vec<_> = model
-        .rules
-        .apps
-        .keys()
-        .filter(|id| !PICKS.contains(&id.as_str()))
-        .cloned()
-        .collect();
-    ids.sort_by_cached_key(|id| model.app(id));
-    ids.extend(
-        PICKS
-            .into_iter()
-            .filter(|id| model.catalog.apps.contains_key(*id) || model.rules.apps.contains_key(*id))
-            .map(str::to_owned),
-    );
-    if let Some(id) = &model.pending_app {
-        ids.retain(|v| v != id);
-        ids.insert(0, id.clone());
-    }
-    let explicit = ids.len();
-    if model.rules.fixed.is_none() {
-        let mut memories: Vec<_> = model
-            .state
-            .remembered
-            .keys()
-            .filter(|id| {
-                !model.rules.apps.contains_key(*id)
-                    && !PICKS.contains(&id.as_str())
-                    && Some(*id) != model.pending_app.as_ref()
-            })
-            .cloned()
-            .collect();
-        memories.sort_by_cached_key(|id| model.app(id));
-        ids.extend(memories);
-    }
+    let (ids, explicit) = model.ordered_apps(&PROFILE);
     let page = view()
         .flex_1()
         .child(heading("应用规则", picker::add(ui)))
@@ -364,15 +329,25 @@ fn footer(model: &Model, ui: Controls) -> View {
         .offset(px(5.))
         .trigger(trigger)
         .popup_style(|s| {
-            s.w(px(268.)).p(px(15.)).gap(px(10.)).rounded(px(13.))
-                .bg(PAPER).border_1().border_color(RULE).shadow_lg()
+            s.w(px(268.))
+                .p(px(15.))
+                .gap(px(10.))
+                .rounded(px(13.))
+                .bg(PAPER)
+                .border_1()
+                .border_color(RULE)
+                .shadow_lg()
         })
         .child(strong("Chrome 分区", 14.))
-        .child(text("地址栏和网页可分别指定输入源。使用分区需要给 TypePilot 授予辅助功能权限。授权状态可在菜单栏查看。")
-            .text_size(px(13.)).text_color(SUB))
+        .child(
+            text("地址栏和网页可分别指定输入源。使用分区需要给 TypePilot 授予辅助功能权限。授权状态可在菜单栏查看。")
+                .text_size(px(13.))
+                .text_color(SUB),
+        )
         .child(
             action("打开辅助功能设置", move || ui.send(Command::Permission))
-                .h(px(30.)).bg(PILL)
+                .h(px(30.))
+                .bg(PILL)
                 .child(label("打开辅助功能设置", 13., TAG)),
         );
     row()
@@ -418,7 +393,7 @@ fn content() -> impl IntoElement {
                 {
                     let _ = started.await;
                 }
-                let result = run_on_main_thread(move || Model::apply(cmd)).await;
+                let result = run_on_main_thread(move || model::apply(cmd)).await;
                 data.set(Some(Rc::new(result.unwrap_or_else(|_| Model {
                     issue: Some("读取失败，请重试"),
                     ..Model::default()
@@ -434,7 +409,7 @@ fn content() -> impl IntoElement {
             refreshing.set(true);
             stale.set(false);
             spawn(async move {
-                if let Ok(next) = run_on_main_thread(|| Model::apply(Command::Refresh)).await {
+                if let Ok(next) = run_on_main_thread(|| model::apply(Command::Refresh)).await {
                     if picking.get() {
                         stale.set(true);
                     } else if send.get().is_none() {
@@ -537,7 +512,8 @@ fn App() -> impl IntoElement {
         })
         .content(content)
 }
-fn main() -> impl std::process::Termination {
+
+pub(crate) fn run() -> impl std::process::Termination {
     platform::run_app(
         platform::AppSource::Rust(platform::Root::of::<App>()),
         platform::AppOptions {

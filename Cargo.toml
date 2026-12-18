@@ -1,5 +1,11 @@
 [workspace]
-members = ["crates/pilot", "crates/core", "crates/panel"]
+members = [
+    "crates/pilot",
+    "platforms/macos/core",
+    "platforms/macos/panel",
+]
+exclude = ["platforms/windows"]
+default-members = ["crates/pilot"]
 resolver = "3"
 
 [workspace.package]
@@ -18,3 +24,7 @@ cc = "1"
 # Stripping can leave Mach-O string tables misaligned on macOS 27, including proc macros.
 # https://github.com/rust-lang/rust/issues/157750
 strip = "none"
+
+[profile.release-windows]
+inherits = "release"
+strip = "symbols"

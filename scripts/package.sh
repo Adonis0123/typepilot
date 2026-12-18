@@ -49,9 +49,9 @@ PLIST
 }
 bundle "$app" typepilot core true
 bundle "$panel" typepilot-panel panel false
-cp LICENSE Resources/ThirdPartyNotices.txt "$app/Contents/Resources/"
-cp vendor/MacIMEKitC/LICENSE "$app/Contents/Resources/MacIMEKitC-LICENSE"
-cp vendor/MacIMEKitC/README.md "$app/Contents/Resources/MacIMEKitC-SOURCE.md"
+cp LICENSE platforms/macos/Resources/ThirdPartyNotices.txt "$app/Contents/Resources/"
+cp platforms/macos/vendor/MacIMEKitC/LICENSE "$app/Contents/Resources/MacIMEKitC-LICENSE"
+cp platforms/macos/vendor/MacIMEKitC/README.md "$app/Contents/Resources/MacIMEKitC-SOURCE.md"
 if [[ -z "${TYPEPILOT_SIGN_IDENTITY:-}" ]]; then
   echo "Local ad hoc build. Set TYPEPILOT_SIGN_IDENTITY for a stable signing identity." >&2
 fi

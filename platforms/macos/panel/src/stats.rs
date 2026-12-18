@@ -79,13 +79,7 @@ pub fn page(model: &Model, ui: Controls, today: Signal<bool>) -> View {
     let day = model.catalog.week.last().map(|(d, _)| d.as_str());
     let c = model.state.totals(if daily { day } else { None });
     let secs = c.estimate(model.rules.seconds);
-    let estimate = if secs < 60. {
-        format!("{secs:.1} 秒")
-    } else if secs < 3600. {
-        format!("{:.1} 分钟", secs / 60.)
-    } else {
-        format!("{:.1} 小时", secs / 3600.)
-    };
+    let estimate = Model::format_estimate(secs);
     let segment = |title: &str, selected: bool| {
         action(title, move || today.set(selected))
             .h(px(26.))

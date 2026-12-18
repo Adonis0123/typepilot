@@ -34,7 +34,7 @@ def check():
     helper = inspect(panel, "typepilot-panel", "app.typepilot.panel")
     notices = (app / "Contents/Resources/ThirdPartyNotices.txt").read_bytes()
     digest = hashlib.sha256(Path("Cargo.lock").read_bytes()).hexdigest()
-    require(notices == Path("Resources/ThirdPartyNotices.txt").read_bytes() and
+    require(notices == Path("platforms/macos/Resources/ThirdPartyNotices.txt").read_bytes() and
             f"Cargo.lock SHA-256 {digest}".encode() in notices.splitlines(),
             "refresh the third-party notices for the locked Rust dependencies")
     for key in ("CFBundleVersion", "CFBundleShortVersionString", "LSMinimumSystemVersion"):

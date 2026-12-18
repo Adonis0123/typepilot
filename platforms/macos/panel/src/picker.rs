@@ -1,6 +1,6 @@
 use crate::{
     Controls,
-    model::{Command, Model, Slot},
+    model::{Command, Model, PROFILE, Slot},
     visual::*,
 };
 use nsh_base::{
@@ -187,7 +187,7 @@ pub fn source(
     let key = if ignored {
         "-".into()
     } else {
-        selected.map_or_else(String::new, |s| s.source.clone())
+        selected.map_or_else(String::new, Target::to_key)
     };
     let missing = !ignored && selected.is_some_and(|t| model.missing(t));
     let title = if ignored {
@@ -198,14 +198,8 @@ pub fn source(
         selected.map_or_else(|| base.into(), |t| model.name(t))
     };
     let mut options = vec![SelectItem::new("", base)];
-    let mut sources: Vec<_> = model.catalog.sources.iter().collect();
-    sources.sort_by_key(|(k, _)| match k.as_str() {
-        "com.apple.keylayout.ABC" => 0,
-        "com.apple.inputmethod.SCIM.ITABC" => 1,
-        _ => 2,
-    });
-    for (key, name) in sources {
-        options.push(SelectItem::new(key.clone(), name.clone()).group("输入源"));
+    for (opt_key, opt_name) in model.target_options(&PROFILE) {
+        options.push(SelectItem::new(opt_key, opt_name).group("输入源"));
     }
     if app {
         options.push(SelectItem::new("-", "忽略此应用").group("忽略"));
