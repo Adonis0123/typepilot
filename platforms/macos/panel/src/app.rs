@@ -1,9 +1,11 @@
 use crate::{
     model::{self, Command, Model, PROFILE, Slot},
-    picker, stats,
+    picker,
+    settings::Settings,
+    stats,
     visual::*,
 };
-use nsh_base::{popover, switch};
+use nsh_base::popover;
 use nsh_core::{element::desktop, prelude::*};
 use nsh_platform_macos as platform;
 use pilot::CHROME;
@@ -27,27 +29,39 @@ impl Controls {
     }
 }
 
-fn sidebar(model: Option<&Model>, ui: Controls, stats: Signal<bool>) -> View {
-    let tab = |title: &str, path: &str, is_stats: bool| {
-        let active = is_stats == stats.get();
-        action(title, move || stats.set(is_stats))
-            .h(px(36.))
-            .px(px(12.))
-            .gap(px(11.))
-            .justify_start()
-            .accessibility_state(AccessibilityState {
-                selected: active,
-                ..Default::default()
-            })
-            .when(active, |v| v.bg(SELECTED).shadow_sm())
-            .child(glyph(path, 17., if active { ACCENT } else { SUB }))
-            .child(
-                label(title, 13.5, if active { INK } else { SUB }).font_weight(if active {
-                    FontWeight::SEMIBOLD
-                } else {
-                    FontWeight::MEDIUM
-                }),
-            )
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Page {
+    Rules,
+    Stats,
+    Settings,
+}
+
+fn sidebar(model: Option<&Model>, ui: Controls, page: Signal<Page>, settings: Settings) -> View {
+    let tab = |title: &str, path: &str, target: Page| {
+        let active = target == page.get();
+        action(title, move || {
+            page.set(target);
+            if target == Page::Settings {
+                settings.refresh();
+            }
+        })
+        .h(px(36.))
+        .px(px(12.))
+        .gap(px(11.))
+        .justify_start()
+        .accessibility_state(AccessibilityState {
+            selected: active,
+            ..Default::default()
+        })
+        .when(active, |v| v.bg(SELECTED).shadow_sm())
+        .child(glyph(path, 17., if active { ACCENT } else { SUB }))
+        .child(
+            label(title, 13.5, if active { INK } else { SUB }).font_weight(if active {
+                FontWeight::SEMIBOLD
+            } else {
+                FontWeight::MEDIUM
+            }),
+        )
     };
     let mut rail = view()
         .w(px(195.))
@@ -62,8 +76,9 @@ fn sidebar(model: Option<&Model>, ui: Controls, stats: Signal<bool>) -> View {
         .child(
             view()
                 .gap(px(4.))
-                .child(tab("应用规则", GRID, false))
-                .child(tab("切换统计", GRAPH, true)),
+                .child(tab("应用规则", GRID, Page::Rules))
+                .child(tab("切换统计", GRAPH, Page::Stats))
+                .child(tab("设置", GEAR, Page::Settings)),
         )
         .child(view().flex_1().window_drag(true));
     if let Some(m) = model.filter(|v| !v.catalog.sources.is_empty()) {
@@ -85,37 +100,13 @@ fn sidebar(model: Option<&Model>, ui: Controls, stats: Signal<bool>) -> View {
             );
         } else {
             let on = !m.rules.paused;
-            let auto = switch()
-                .checked(on)
-                .accessibility_label("自动切换")
-                .disabled(move || ui.busy())
-                .flex_row_reverse()
-                .justify_between()
-                .items_center()
-                .h(px(36.))
-                .cursor_pointer()
-                .focus_visible(|s| {
-                    s.outline(px(2.))
-                        .outline_offset(px(2.))
-                        .outline_color(ACCENT)
-                })
-                .track_style(move |s| {
-                    s.w(px(32.)).h(px(20.)).p(px(2.)).rounded_full().bg(if on {
-                        BRIGHT
-                    } else {
-                        AdaptiveColor::rgb(0x959598, 0x757578)
-                    })
-                })
-                .thumb_style(move |s| {
-                    s.w(px(16.))
-                        .h(px(16.))
-                        .rounded_full()
-                        .bg(WHITE)
-                        .translate_x(px(if on { 12. } else { 0. }))
-                        .shadow_sm()
-                })
-                .on_change(move |_: &bool| ui.send(Command::Pause))
-                .child(label("自动切换", 13., INK).font_weight(FontWeight::MEDIUM));
+            let auto = toggle(
+                "自动切换",
+                on,
+                move || ui.busy(),
+                move |_| ui.send(Command::Pause),
+                label("自动切换", 13., INK).font_weight(FontWeight::MEDIUM),
+            );
             bottom = bottom.child(auto);
         }
         rail = rail.child(bottom);
@@ -368,19 +359,26 @@ fn content() -> impl IntoElement {
     let data = signal(None::<Rc<Model>>);
     let today = signal(true);
     let send = signal(Some(Command::Start));
-    let stats = signal(false);
+    let page = signal(Page::Rules);
+    let settings = Settings::new();
     let picking = signal(false);
     let ui = Controls { cmd: send, picking };
     let stale = signal(false);
-    let refreshing = signal(false);
+    let (request_refresh, mut requests) = tokio::sync::mpsc::channel(1);
     spawn(async move {
         if let Ok(Some(mut changes)) = run_on_main_thread(model::changes).await {
             while changes.recv().await.is_some() {
                 stale.set(true);
+                if page.get() == Page::Settings {
+                    settings.refresh();
+                }
             }
         }
     });
     desktop::current_window().on_focus_change(move |focused| {
+        if focused && page.get() == Page::Settings {
+            settings.refresh();
+        }
         if focused && send.get().is_none() {
             stale.set(true);
         }
@@ -388,9 +386,8 @@ fn content() -> impl IntoElement {
     effect(move || {
         if let Some(cmd) = send.get() {
             spawn(async move {
-                if cmd == Command::Start
-                    && let Ok(started) = run_on_main_thread(model::start_core).await
-                {
+                let starting = cmd == Command::Start;
+                if starting && let Ok(started) = run_on_main_thread(model::start_core).await {
                     let _ = started.await;
                 }
                 let result = run_on_main_thread(move || model::apply(cmd)).await;
@@ -400,41 +397,64 @@ fn content() -> impl IntoElement {
                 }))));
                 picking.set(false);
                 send.set(None);
+                if starting && page.get() == Page::Settings {
+                    settings.refresh();
+                }
             });
         }
     });
-    // A background read must not disable the controls or overwrite a newer edit.
     effect(move || {
-        if stale.get() && !refreshing.get() && !picking.get() && send.get().is_none() {
-            refreshing.set(true);
+        if let Some(running) = settings.core_running()
+            && data.with(|m| m.as_ref().is_some_and(|m| m.catalog.running != running))
+        {
+            stale.set(true);
+        }
+    });
+    // An effect owns and cancels its tasks when it reruns. Keep the
+    // consumer on the window instead so clearing stale cannot cancel it.
+    effect(move || {
+        if stale.get() && !picking.get() && send.get().is_none() {
             stale.set(false);
-            spawn(async move {
-                if let Ok(next) = run_on_main_thread(|| model::apply(Command::Refresh)).await {
-                    if picking.get() {
-                        stale.set(true);
-                    } else if send.get().is_none() {
-                        data.set(Some(Rc::new(next)));
-                    }
+            let _ = request_refresh.try_send(());
+        }
+    });
+    spawn(async move {
+        while requests.recv().await.is_some() {
+            let Some(previous) = data.get() else {
+                continue;
+            };
+            if let Ok(next) = run_on_main_thread(|| model::apply(Command::Refresh)).await {
+                if picking.get() {
+                    stale.set(true);
+                } else if send.get().is_none()
+                    && data
+                        .with(|current| current.as_ref().is_some_and(|m| Rc::ptr_eq(&previous, m)))
+                {
+                    data.set(Some(Rc::new(next)));
                 }
-                refreshing.set(false);
-            });
+            }
         }
     });
     view().flex_1().bg(PAPER).child(dynamic(move || {
         let m = data.get();
-        let stats_open = stats.get();
+        let current = page.get();
+        let stats_open = current == Page::Stats;
         let title = if stats_open {
             "切换统计"
         } else {
             "应用规则"
         };
         let mut right = view().flex_1().min_w(px(0.)).px(px(27.));
-        let shell =
-            row()
-                .flex_1()
-                .gap(px(0.))
-                .items_stretch()
-                .child(sidebar(m.as_deref(), ui, stats));
+        let shell = row().flex_1().gap(px(0.)).items_stretch().child(sidebar(
+            m.as_deref(),
+            ui,
+            page,
+            settings,
+        ));
+        if current == Page::Settings {
+            let regions_enabled = m.as_ref().is_some_and(|model| model.rules.regions());
+            return shell.child(right.child(settings.page(regions_enabled)));
+        }
         let Some(model) = m else {
             return shell.child(
                 right

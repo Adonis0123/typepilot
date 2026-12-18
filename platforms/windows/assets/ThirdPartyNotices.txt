@@ -1,7 +1,7 @@
 TypePilot for Windows — License and third-party notices
 
 Source: https://github.com/Adonis0123/typepilot
-Windows Cargo.lock SHA-256 eebd1ce4030205214a10623da5eed38f1cff93dcceb81fb9bf1a28bfa6274854
+Windows Cargo.lock SHA-256 7f04a6adbacb890a78cb835001426dea0427ca1b2fa7e4415a4c710c2ebf56f2
 Windows x64, cargo-about 0.9.3, runtime dependencies and upstream notices.
 
 TypePilot — GPL-3.0-only

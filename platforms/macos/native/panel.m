@@ -1,7 +1,12 @@
 #import "sources.h"
 #import "watch.h"
 #import "bundle.h"
+#import "settings.h"
+#import <ServiceManagement/ServiceManagement.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#include <errno.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 
 static NSURL *coreURL(void) {
     return NSBundle.mainBundle.bundleURL.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent
@@ -41,6 +46,14 @@ void tp_watch_panel(const char *dir) {
                                                   (void)note;
                                                   tp_refresh_panel();
                                                 }];
+    [NSDistributedNotificationCenter.defaultCenter
+        addObserverForName:tpSettingsChangedNotification(tpBundleID(@"core"))
+                    object:nil
+                     queue:NSOperationQueue.mainQueue
+                usingBlock:^(NSNotification *note) {
+                  (void)note;
+                  tp_refresh_panel();
+                }];
 }
 
 // A pinned Dock icon can launch the nested panel without starting the tray.
@@ -205,6 +218,147 @@ char *tp_action(int command, const char *json) {
         }
         }
         return NULL;
+    }
+}
+
+static NSString *offlineSettingsJSON(NSURL *root) {
+    NSBundle *coreBundle = [NSBundle bundleWithURL:root];
+    NSDictionary *info = coreBundle.infoDictionary;
+    NSDictionary *offline = @{
+        @"coreRunning" : @NO,
+        @"version" : info[@"CFBundleShortVersionString"] ?: @"",
+        @"channel" : info[@"SUFeedURL"] ? @"community" : @"preview",
+    };
+    NSData *out = [NSJSONSerialization dataWithJSONObject:offline options:0 error:NULL];
+    return out ? [[NSString alloc] initWithData:out encoding:NSUTF8StringEncoding] : nil;
+}
+
+static NSData *sendSettingsSocketCommand(pid_t corePID, uint8_t command, BOOL starting) {
+    char rawPath[sizeof(((struct sockaddr_un *)0)->sun_path)];
+    if (!tpSettingsSocketPath(corePID, rawPath, sizeof(rawPath)))
+        return nil;
+    struct sockaddr_un addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    strlcpy(addr.sun_path, rawPath, sizeof(addr.sun_path));
+
+    int fd = -1;
+    // Core may still be binding its settings socket right after launch.
+    const useconds_t delays[2] = {40000, 80000};
+    for (int attempt = 0; attempt < (starting ? 3 : 1); attempt++) {
+        fd = socket(AF_UNIX, SOCK_STREAM, 0);
+        if (fd < 0)
+            return nil;
+        int one = 1;
+        (void)setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
+        struct timeval snd = {.tv_sec = 0, .tv_usec = 500000};
+        struct timeval rcv = {.tv_sec = 2, .tv_usec = 0};
+        (void)setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &snd, sizeof(snd));
+        (void)setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &rcv, sizeof(rcv));
+        if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0)
+            break;
+        int err = errno;
+        close(fd);
+        fd = -1;
+        if (attempt < 2 && starting && (err == ENOENT || err == ECONNREFUSED)) {
+            usleep(delays[attempt]);
+            continue;
+        }
+        return nil;
+    }
+    if (fd < 0)
+        return nil;
+
+    ssize_t sent = send(fd, &command, 1, 0);
+    if (sent != 1) {
+        close(fd);
+        return nil;
+    }
+    NSMutableData *buf = [NSMutableData dataWithCapacity:512];
+    uint8_t chunk[2048];
+    const NSUInteger maxBytes = 64 * 1024;
+    for (;;) {
+        ssize_t n = recv(fd, chunk, sizeof(chunk), 0);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            buf = nil;
+            break;
+        }
+        if (n == 0)
+            break;
+        if (buf.length + (NSUInteger)n > maxBytes) {
+            buf = nil;
+            break;
+        }
+        [buf appendBytes:chunk length:(NSUInteger)n];
+    }
+    close(fd);
+    return buf.length ? buf : nil;
+}
+
+/// Safe to call from a background worker thread. All IPC calls enforce timeouts.
+char *tp_settings(int32_t command) {
+    @autoreleasepool {
+        uint8_t wireCommand = (uint8_t)TPSettingsRead;
+        NSString *openFailure = nil;
+        if (command == TPSettingsOpenLoginItems) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+              [SMAppService openSystemSettingsLoginItems];
+            });
+        } else if (command == TPSettingsOpenAccessibility) {
+            NSURL *url = [NSURL
+                URLWithString:
+                    @"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"];
+            if (![NSWorkspace.sharedWorkspace openURL:url])
+                openFailure = @"无法打开系统设置，请前往「系统设置 → 隐私与安全性 → 辅助功能」。";
+        } else if (command == TPSettingsOpenReleases) {
+            NSURL *url = [NSURL URLWithString:TPReleasesURL];
+            if (![NSWorkspace.sharedWorkspace openURL:url])
+                openFailure = @"无法打开 GitHub 发布页，请检查默认浏览器。";
+        } else if (command >= TPSettingsRead && command <= TPSettingsCheckUpdates) {
+            wireCommand = (uint8_t)command;
+        } else {
+            return NULL;
+        }
+
+        NSURL *root = coreURL();
+        NSString *coreID = tpBundleID(@"core");
+        NSRunningApplication *core = tpRunningCopy(coreID, root);
+        if (!core) {
+            NSString *json = offlineSettingsJSON(root);
+            if (openFailure && json) {
+                NSData *raw = [json dataUsingEncoding:NSUTF8StringEncoding];
+                NSMutableDictionary *dict = [[NSJSONSerialization JSONObjectWithData:raw
+                                                                             options:0
+                                                                               error:NULL] mutableCopy];
+                if (dict) {
+                    dict[@"notice"] = openFailure;
+                    NSData *updated = [NSJSONSerialization dataWithJSONObject:dict options:0 error:NULL];
+                    if (updated)
+                        json = [[NSString alloc] initWithData:updated encoding:NSUTF8StringEncoding];
+                }
+            }
+            return json ? strdup(json.UTF8String) : NULL;
+        }
+
+        NSData *data =
+            sendSettingsSocketCommand(core.processIdentifier, wireCommand, !core.finishedLaunching);
+        if (!data)
+            return NULL;
+        if (openFailure) {
+            NSMutableDictionary *dict = [[NSJSONSerialization JSONObjectWithData:data
+                                                                         options:0
+                                                                           error:NULL] mutableCopy];
+            if (dict && !dict[@"notice"]) {
+                dict[@"notice"] = openFailure;
+                NSData *updated = [NSJSONSerialization dataWithJSONObject:dict options:0 error:NULL];
+                if (updated)
+                    data = updated;
+            }
+        }
+        NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+        return text ? strdup(text.UTF8String) : NULL;
     }
 }
 void tp_free(char *p) { free(p); }

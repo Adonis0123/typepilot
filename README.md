@@ -63,15 +63,17 @@ If macOS cannot verify the developer, review [Apple’s guidance](https://suppor
 
 The screenshot uses sample data. Open `TypePilot.app` to see settings on first launch.
 
-Chrome address bar and web page rules are optional and experimental. Assigning either requires Accessibility access for the main app. Without access, TypePilot uses the app rule. If it cannot identify the region after access is granted, it leaves the current source unchanged. Choose the first option in both Chrome menus to follow the app rule and stop inspecting Chrome controls.
+Chrome address bar and web page rules are optional and experimental. Assigning either requires Accessibility access for the main app. You can check the permission status and open System Settings from **Settings** (the gear in the sidebar), or check the status in the menu bar. Without access, TypePilot uses the app rule. If it cannot identify the region after access is granted, it leaves the current source unchanged. Choose the first option in both Chrome menus to follow the app rule and stop inspecting Chrome controls.
 
 Switching pauses during secure input. Pinyin switching relies on private macOS interfaces. If the request cannot be sent, a temporary window may briefly take focus. Consider ignoring launcher apps.
 
-### Updates
+### Sign-in startup and updates
+
+Select **Settings** (the gear in the sidebar) to toggle launch at sign-in (runs in the background without opening the window), check Accessibility permission status, and manage updates.
 
 Community builds use [Sparkle](https://github.com/sparkle-project/Sparkle) with [GitHub Releases](https://github.com/Adonis0123/typepilot/releases). By default, the menu bar app checks daily, downloads in the background and installs on quit. Closing settings alone leaves the app running.
 
-- Open the TypePilot menu in the menu bar. In the group just above the quit command, the first item checks for updates. The submenu below it shows the installed version and last check time.
+- Manage updates from either **Settings** or the menu bar. **Settings** shows your installed version, last check time, a button to check now, and separate switches for daily checks and automatic downloads. In the menu bar, the group just above the quit command keeps the same check item and submenu.
 - Automatic downloads can be turned off independently. Disabling scheduled checks also turns off downloads. Re-enabling checks leaves downloads off until you select them again.
 - Move the app out of the disk image into Applications before launching. TypePilot verifies both the feed and update archive. A rejected update leaves the existing version installed.
 

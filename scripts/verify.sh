@@ -23,7 +23,7 @@ target/reply-probe
 clang -fobjc-arc -O2 -Wno-deprecated-declarations \
     -Iplatforms/macos/native -Iplatforms/macos/vendor/MacIMEKitC \
     platforms/macos/spikes/selection.m platforms/macos/vendor/MacIMEKitC/MacIMEKitC.c \
-    -framework Cocoa -framework Carbon -o target/selection-fixtures
+    -framework Cocoa -framework Carbon -framework ServiceManagement -o target/selection-fixtures
 target/selection-fixtures
 clang -fobjc-arc -O2 platforms/macos/spikes/handoff.m \
     -framework Cocoa -framework Carbon -o target/handoff-fixtures

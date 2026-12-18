@@ -1,6 +1,6 @@
 TypePilot — macOS third-party Rust notices
 
-Cargo.lock SHA-256 2b4f65e22796fe51d4e412842daa5cf5b413179810fdc14cdde077478189dfc7
+Cargo.lock SHA-256 e6de37793bd14eac6988e5f8ff3b6b48e0f318fdeb777ef74e4af57cc69fa855
 Apple Silicon • cargo-about 0.9.3 • workspace excluding development and build dependencies
 Includes source notices for crates that ship their license terms only in the upstream repository.
 The application license and notices for MacIMEKitC accompany this file.

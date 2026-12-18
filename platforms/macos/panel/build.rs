@@ -8,6 +8,7 @@ fn main() {
     }
     println!("cargo:rerun-if-changed=../native/panel.m");
     println!("cargo:rerun-if-changed=../native/bundle.h");
+    println!("cargo:rerun-if-changed=../native/settings.h");
     println!("cargo:rerun-if-changed=../native/sources.h");
     println!("cargo:rerun-if-changed=../native/watch.h");
     cc::Build::new()
@@ -17,5 +18,6 @@ fn main() {
         .compile("panel");
     println!("cargo:rustc-link-lib=framework=Cocoa");
     println!("cargo:rustc-link-lib=framework=Carbon");
+    println!("cargo:rustc-link-lib=framework=ServiceManagement");
     println!("cargo:rustc-link-lib=framework=UniformTypeIdentifiers");
 }

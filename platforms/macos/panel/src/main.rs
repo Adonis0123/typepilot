@@ -4,6 +4,8 @@ mod app;
 mod model;
 #[cfg(target_os = "macos")]
 mod picker;
+#[cfg(any(target_os = "macos", test))]
+mod settings;
 #[cfg(target_os = "macos")]
 mod stats;
 #[cfg(target_os = "macos")]

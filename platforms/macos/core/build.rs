@@ -9,6 +9,7 @@ fn main() {
     for f in [
         "core.m",
         "bundle.h",
+        "settings.h",
         "updater.h",
         "updater.m",
         "sources.h",
@@ -55,7 +56,12 @@ fn main() {
         .flag("-fobjc-arc")
         .flag("-Wno-deprecated-declarations")
         .compile("resident");
-    for f in ["Cocoa", "Carbon", "ApplicationServices"] {
+    for f in [
+        "Cocoa",
+        "Carbon",
+        "ApplicationServices",
+        "ServiceManagement",
+    ] {
         println!("cargo:rustc-link-lib=framework={f}");
     }
 }

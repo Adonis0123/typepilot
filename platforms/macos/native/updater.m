@@ -16,11 +16,14 @@ static BOOL validChannel(NSDictionary *info) {
            [[key base64EncodedStringWithOptions:0] isEqual:encoded];
 }
 
+static void *TPUpdaterCanCheckContext = &TPUpdaterCanCheckContext;
+
 @interface TPUpdater () <SPUStandardUserDriverDelegate, SPUUpdaterDelegate>
 @property SPUStandardUpdaterController *driver;
 @property NSString *unavailable;
 @property NSString *available;
 @property BOOL checkFailed;
+@property BOOL checkQueued;
 @end
 
 @implementation TPUpdater
@@ -46,26 +49,143 @@ static BOOL validChannel(NSDictionary *info) {
     if (![driver.updater.feedURL.absoluteString isEqual:Feed] || ![driver.updater startUpdater:NULL])
         return self;
     _driver = driver;
+    [_driver.updater addObserver:self
+                      forKeyPath:@"canCheckForUpdates"
+                         options:0
+                         context:TPUpdaterCanCheckContext];
     _unavailable = nil;
     return self;
+}
+
+- (void)dealloc {
+    if (_driver)
+        [_driver.updater removeObserver:self
+                             forKeyPath:@"canCheckForUpdates"
+                                context:TPUpdaterCanCheckContext];
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath
+                      ofObject:(id)object
+                        change:(NSDictionary<NSKeyValueChangeKey, id> *)change
+                       context:(void *)context {
+    if (context == TPUpdaterCanCheckContext) {
+        [self notifyChanged];
+        return;
+    }
+    [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
 }
 
 - (NSString *)feedURLStringForUpdater:(SPUUpdater *)updater {
     return Feed;
 }
 
-- (void)toggleChecks:(id)sender {
+- (void)notifyChanged {
+    if (_onStateChanged)
+        _onStateChanged();
+}
+
+- (BOOL)setAutoCheck:(BOOL)enabled {
+    if (!_driver)
+        return NO;
     SPUUpdater *updater = _driver.updater;
-    BOOL enable = !updater.automaticallyChecksForUpdates;
-    if (!enable && updater.automaticallyDownloadsUpdates)
+    if (!enabled && updater.automaticallyDownloadsUpdates)
         updater.automaticallyDownloadsUpdates = NO;
-    updater.automaticallyChecksForUpdates = enable;
+    updater.automaticallyChecksForUpdates = enabled;
+    [self notifyChanged];
+    return YES;
+}
+
+- (BOOL)setAutoDownload:(BOOL)enabled {
+    if (!_driver)
+        return NO;
+    SPUUpdater *updater = _driver.updater;
+    if (enabled && (!updater.automaticallyChecksForUpdates || !updater.allowsAutomaticUpdates))
+        return NO;
+    updater.automaticallyDownloadsUpdates = enabled;
+    [self notifyChanged];
+    return YES;
+}
+
+- (BOOL)canTriggerCheck {
+    return _driver && !_checkQueued && (_available != nil || _driver.updater.canCheckForUpdates);
+}
+
+- (BOOL)triggerCheckForUpdates {
+    if (![self canTriggerCheck])
+        return NO;
+    _checkQueued = YES;
+    SPUStandardUpdaterController *driver = _driver;
+    dispatch_async(dispatch_get_main_queue(), ^{
+      self.checkQueued = NO;
+      [NSApp activateIgnoringOtherApps:YES];
+      [driver checkForUpdates:nil];
+      [self notifyChanged];
+    });
+    return YES;
+}
+
+- (NSString *)formattedLastCheck {
+    if (!_driver.updater.lastUpdateCheckDate)
+        return nil;
+    return [NSDateFormatter localizedStringFromDate:_driver.updater.lastUpdateCheckDate
+                                          dateStyle:NSDateFormatterShortStyle
+                                          timeStyle:NSDateFormatterShortStyle];
+}
+
+- (NSDictionary *)statusDictionary {
+    if (!_driver) {
+        BOOL needsInstall = tpNeedsInstallation(NSBundle.mainBundle.bundleURL);
+        return @{
+            @"state" : needsInstall ? @"needs_installation" : @"invalid",
+            @"unavailableReason" : _unavailable ?: @"更新配置无效，请重新安装",
+            @"autoCheck" : @NO,
+            @"autoDownload" : @NO,
+            @"allowsAutoDownload" : @NO,
+            @"canCheck" : @NO,
+            @"checkFailed" : @NO,
+        };
+    }
+    SPUUpdater *updater = _driver.updater;
+    BOOL checks = updater.automaticallyChecksForUpdates;
+    BOOL allows = updater.allowsAutomaticUpdates;
+    BOOL canCheck = [self canTriggerCheck];
+    NSMutableDictionary *dict = [@{
+        @"state" : @"ready",
+        @"autoCheck" : checks ? @YES : @NO,
+        @"autoDownload" : (checks && allows && updater.automaticallyDownloadsUpdates) ? @YES : @NO,
+        @"allowsAutoDownload" : allows ? @YES : @NO,
+        @"canCheck" : canCheck ? @YES : @NO,
+        @"checkFailed" : _checkFailed ? @YES : @NO,
+    } mutableCopy];
+    if (_available)
+        dict[@"available"] = _available;
+    NSString *lastCheck = [self formattedLastCheck];
+    if (lastCheck)
+        dict[@"lastCheck"] = lastCheck;
+    return dict;
+}
+
+- (void)toggleChecks:(id)sender {
+    (void)sender;
+    if (_driver)
+        [self setAutoCheck:!_driver.updater.automaticallyChecksForUpdates];
 }
 
 - (void)toggleDownloads:(id)sender {
-    SPUUpdater *updater = _driver.updater;
-    if (updater.automaticallyChecksForUpdates && updater.allowsAutomaticUpdates)
-        updater.automaticallyDownloadsUpdates = !updater.automaticallyDownloadsUpdates;
+    (void)sender;
+    if (_driver)
+        [self setAutoDownload:!_driver.updater.automaticallyDownloadsUpdates];
+}
+
+- (void)menuCheckForUpdates:(id)sender {
+    (void)sender;
+    [self triggerCheckForUpdates];
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    if (item.action == @selector(menuCheckForUpdates:))
+        return [self canTriggerCheck];
+    return YES;
 }
 
 - (void)addItemsToMenu:(NSMenu *)menu {
@@ -77,7 +197,8 @@ static BOOL validChannel(NSDictionary *info) {
     NSString *title = _available ? [NSString stringWithFormat:@"更新至 %@…", _available]
                       : updater.canCheckForUpdates ? @"检查更新…"
                                                    : @"正在检查更新…";
-    [menu addItemWithTitle:title action:@selector(checkForUpdates:) keyEquivalent:@""].target = _driver;
+    [menu addItemWithTitle:title action:@selector(menuCheckForUpdates:) keyEquivalent:@""].target =
+        self;
     NSMenu *options = [[NSMenu alloc] initWithTitle:@"自动更新"];
     [menu addItemWithTitle:options.title action:NULL keyEquivalent:@""].submenu = options;
     options.autoenablesItems = NO;
@@ -99,23 +220,24 @@ static BOOL validChannel(NSDictionary *info) {
                 keyEquivalent:@""]
         .enabled = NO;
     NSString *status = @"尚未检查更新";
+    NSString *date = [self formattedLastCheck];
     if (_checkFailed)
         status = @"上次检查失败，可手动重试";
-    else if (updater.lastUpdateCheckDate) {
-        NSString *date = [NSDateFormatter localizedStringFromDate:updater.lastUpdateCheckDate
-                                                        dateStyle:NSDateFormatterShortStyle
-                                                        timeStyle:NSDateFormatterShortStyle];
+    else if (date)
         status = [@"上次检查 " stringByAppendingString:date];
-    }
     [options addItemWithTitle:status action:NULL keyEquivalent:@""].enabled = NO;
 }
 
 - (void)updater:(SPUUpdater *)updater
     didFinishUpdateCycleForUpdateCheck:(SPUUpdateCheck)check
                                  error:(NSError *)error {
+    (void)updater;
+    (void)check;
+    _checkQueued = NO;
     _checkFailed =
         error && !([error.domain isEqual:SUSparkleErrorDomain] &&
                    (error.code == SUNoUpdateError || error.code == SUInstallationCanceledError));
+    [self notifyChanged];
 }
 
 // A scheduled check must not pull keyboard focus away from the application being typed in.
@@ -129,15 +251,21 @@ static BOOL validChannel(NSDictionary *info) {
 - (void)standardUserDriverWillHandleShowingUpdate:(BOOL)show
                                         forUpdate:(SUAppcastItem *)update
                                             state:(SPUUserUpdateState *)state {
+    (void)show;
     if (!state.userInitiated) {
         NSString *version = update.displayVersionString;
         _available = [version substringToIndex:MIN(version.length, 32)];
+        [self notifyChanged];
     }
 }
 - (void)standardUserDriverDidReceiveUserAttentionForUpdate:(SUAppcastItem *)update {
+    (void)update;
     _available = nil;
+    [self notifyChanged];
 }
 - (void)standardUserDriverWillFinishUpdateSession {
+    _checkQueued = NO;
     _available = nil;
+    [self notifyChanged];
 }
 @end
