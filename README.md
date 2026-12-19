@@ -1,27 +1,54 @@
 # TypePilot
 
-**English** · [简体中文](README.zh-CN.md)
+**English** · **[简体中文（推荐中文用户阅读）](README.zh-CN.md)**
 
-TypePilot remembers the input source you choose for each app and switches back to it when you return. You can even use English in Chrome’s address bar and Chinese on web pages.
+**Per-app input source switcher for Windows 11 and macOS. Use English in Chrome’s address bar and Chinese on web pages, with no browser extension.**
 
-| Platform | Download | Release notes and SHA-256 | Source |
+![TypePilot on macOS showing separate Chrome address bar and web page rules](docs/images/typepilot.png)
+
+The screenshot uses sample data. Open `TypePilot.app` to see settings on first launch.
+
+- **Native Rust core, minimal overhead**: The resident process runs without a UI framework (~1.4 MiB private working set on Windows, ~15 MB on macOS, zero polling, 0% idle CPU). Closing the settings window frees the UI process memory.
+- **Chrome address bar vs. web pages**: Uses native accessibility / UI Automation on demand. No browser extension is required, and it never enables Chrome’s full web DOM accessibility tree.
+- **Reliable first-character input**: Handles macOS Pinyin false switching and Windows Microsoft Pinyin mode snap-back, verified with real keystroke tests.
+- **Auto-memory that respects manual switches**: Remembers what you manually picked per app when you leave, and never fights you while you stay in the app.
+- **Offline, local-only, GPL-3.0 open source**: Stores only per-app rules and daily counters in local JSON files. Never stores or uploads window titles, URLs, or typed content.
+
+## Download
+
+| Platform | Download | Release notes and checksum | Source |
 | --- | --- | --- | --- |
-| Windows 11 x64 | [TypePilot-win-Setup.exe](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe) | [0.3.0 community preview](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.3.0) | [Windows](platforms/windows/) |
-| macOS 14+ on Apple silicon | [TypePilot.dmg](https://github.com/Adonis0123/typepilot/releases/latest/download/TypePilot.dmg) | [Latest macOS release](https://github.com/Adonis0123/typepilot/releases/latest) | [Core](platforms/macos/core/) · [Settings](platforms/macos/panel/) |
+| Windows 11 x64 | [TypePilot-win-Setup.exe](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe) (16.2 MB) | [0.3.0 community preview](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.3.0) · [SHA-256](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe.sha256) | [Windows](platforms/windows/) |
+| macOS 14+ on Apple silicon | [TypePilot.dmg](https://github.com/Adonis0123/typepilot/releases/latest/download/TypePilot.dmg) (10.0 MB) | [Latest macOS release](https://github.com/Adonis0123/typepilot/releases/latest) | [Core](platforms/macos/core/) · [Settings](platforms/macos/panel/) |
 
-The interface is in Simplified Chinese. A fresh installation starts without preset rules. Switching works offline and requires no browser extension.
+> The settings interface is currently in Simplified Chinese only. A fresh installation starts without preset rules. Switching works offline and requires no browser extension. Community builds are self-signed; verify the SHA-256 checksum before installing.
 
-## Windows
+<details>
+<summary>Checksum verification and self-signed install notes (Windows SmartScreen / macOS Gatekeeper)</summary>
 
-### Install and start at sign-in
+#### Windows
 
-Download the [installer](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe) and its [SHA-256 checksum](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe.sha256). Open PowerShell in the download folder and run this command.
+Download the [installer](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe) and its [SHA-256 checksum](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe.sha256). Open PowerShell in the download folder and run this command:
 
 ```powershell
 Get-FileHash .\TypePilot-win-Setup.exe
 ```
 
 Compare the hash with the checksum file, ignoring letter case. Stop if they differ. The preview is self-signed, so Windows may show a SmartScreen warning. You do not need to install a root certificate.
+
+#### macOS
+
+The Community build is self-signed and has no Apple notarization. Verify `TypePilot.dmg` against the SHA-256 on the [release page](https://github.com/Adonis0123/typepilot/releases/latest) (an offline checker `Help 安装帮助.html` is bundled inside the disk image).
+
+If macOS cannot verify the developer, review [Apple’s guidance](https://support.apple.com/en-us/102445) before allowing this app in **System Settings → Privacy & Security**. Stop if the checksum differs or macOS reports damage or malware.
+
+</details>
+
+## Windows
+
+### Install and start at sign-in
+
+Before installing, expand **Checksum verification and self-signed install notes** above to verify the SHA-256 checksum.
 
 1. Double-click `TypePilot-win-Setup.exe`.
 2. To start TypePilot in the background when you sign in, select the **middle checkbox**. It is off by default. The first checkbox adds a desktop shortcut. The last opens settings after installation.
@@ -55,13 +82,7 @@ Verified updates install automatically and restart TypePilot with your settings 
 
 ## macOS
 
-The Community build is self-signed and has no Apple notarization. Verify the DMG against the SHA-256 on the release page. Quit any running preview, drag TypePilot to Applications, eject the disk image and open the installed app.
-
-If macOS cannot verify the developer, review [Apple’s guidance](https://support.apple.com/en-us/102445) before allowing this app in **System Settings → Privacy & Security**. Stop if the checksum differs or macOS reports damage or malware.
-
-![TypePilot on macOS showing separate Chrome address bar and web page rules](docs/images/typepilot.png)
-
-The screenshot uses sample data. Open `TypePilot.app` to see settings on first launch.
+Before installing, expand **Checksum verification and self-signed install notes** above to verify the SHA-256 checksum and review the self-signed install steps. Quit any running preview, drag TypePilot to Applications, eject the disk image and open the installed app.
 
 Chrome address bar and web page rules are optional and experimental. Assigning either requires Accessibility access for the main app. You can check the permission status and open System Settings from **Settings** (the gear in the sidebar), or check the status in the menu bar. Without access, TypePilot uses the app rule. If it cannot identify the region after access is granted, it leaves the current source unchanged. Choose the first option in both Chrome menus to follow the app rule and stop inspecting Chrome controls.
 

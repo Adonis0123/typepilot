@@ -2,26 +2,53 @@
 
 [English](README.md) · **简体中文**
 
-TypePilot 会记住每个应用的输入法。回到应用时，自动切回上次的选择。还可以让 Chrome 地址栏用英文，网页用中文。
+**按应用自动切换输入法，支持 Windows 11 与 macOS。无需浏览器扩展，就能让 Chrome 地址栏用英文、网页用中文。**
 
-| 系统 | 下载 | 版本说明与 SHA-256 校验值 | 源码 |
+![macOS 上的 TypePilot 应用规则，可为 Chrome 地址栏和网页分别设置输入源](docs/images/typepilot.png)
+
+截图使用演示数据。首次打开 `TypePilot.app` 时会显示设置面板。
+
+- **双端原生，Rust 编写**：常驻核心不带界面框架，Windows 空闲仅占约 1.4 MB 内存，macOS 约 15 MB，零轮询，空闲 CPU 0%。设置面板独立运行，关窗即释放内存。
+- **Chrome 地址栏与网页分区**：按需通过系统无障碍接口识别，不装浏览器扩展，也不开启 Chrome 完整网页无障碍树。
+- **专治假切换与状态回弹**：针对 macOS 切拼音假切换和 Windows 微软拼音切英文回弹做了底层处理，均做过首字实打验证。
+- **开箱自动记忆，尊重手动切换**：未配置的应用自动记住你离开前的选择；停留在应用里手动切换时不会跟你抢。
+- **完全离线，纯本地，GPL-3.0 开源**：规则与统计只保存在本机 JSON，不记录窗口标题、网址或输入内容。
+
+## 下载
+
+| 系统 | 下载 | 版本说明与校验 | 源码 |
 | --- | --- | --- | --- |
-| Windows 11 x64 | [TypePilot-win-Setup.exe](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe) | [0.3.0 社区预览版](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.3.0) | [Windows 源码](platforms/windows/) |
-| macOS 14 及以上，Apple 芯片 | [TypePilot.dmg](https://github.com/Adonis0123/typepilot/releases/latest/download/TypePilot.dmg) | [macOS 最新版](https://github.com/Adonis0123/typepilot/releases/latest) | [常驻程序](platforms/macos/core/) · [设置面板](platforms/macos/panel/) |
+| Windows 11 x64 | [TypePilot-win-Setup.exe](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe)（16.2 MB） | [0.3.0 社区预览版](https://github.com/Adonis0123/typepilot/releases/tag/windows-v0.3.0) · [SHA-256](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe.sha256) | [Windows 源码](platforms/windows/) |
+| macOS 14 及以上，Apple 芯片 | [TypePilot.dmg](https://github.com/Adonis0123/typepilot/releases/latest/download/TypePilot.dmg)（10.0 MB） | [macOS 最新版](https://github.com/Adonis0123/typepilot/releases/latest) | [常驻程序](platforms/macos/core/) · [设置面板](platforms/macos/panel/) |
 
-界面为简体中文。首次安装没有预设规则。切换输入法无需联网，也不用装浏览器扩展。
+> 界面目前为简体中文，首次安装没有预设规则。切换输入法无需联网，也不用装浏览器扩展。社区发行版使用自签证书，安装前请核对 SHA-256。
 
-## Windows
+<details>
+<summary>安装校验与自签证书放行说明（Windows SmartScreen / macOS Gatekeeper）</summary>
 
-### 安装与登录自启
+#### Windows 校验与放行
 
-下载[安装包](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe)和 [SHA-256 校验文件](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe.sha256)。在下载目录打开 PowerShell，运行以下命令。
+下载[安装包](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe)和 [SHA-256 校验文件](https://github.com/Adonis0123/typepilot/releases/download/windows-v0.3.0/TypePilot-win-Setup.exe.sha256)。在下载目录打开 PowerShell，运行以下命令：
 
 ```powershell
 Get-FileHash .\TypePilot-win-Setup.exe
 ```
 
-核对时忽略字母大小写。若校验值不一致，请停止安装。预览版使用自签证书，Windows 的 SmartScreen 可能提示风险。无需安装根证书。
+核对时忽略字母大小写。若校验值不一致，请停止安装。预览版使用自签证书，Windows 的 SmartScreen 可能提示风险，无需安装根证书。
+
+#### macOS 校验与放行
+
+社区版使用自签证书，未经 Apple 公证。请先核对[发布页](https://github.com/Adonis0123/typepilot/releases/latest)的 SHA-256 校验值（DMG 内附 `Help 安装帮助.html` 可离线核对）。
+
+若 macOS 提示无法验证开发者，请先阅读 [Apple 的说明](https://support.apple.com/zh-cn/102445)。确认来源可信后，可在「系统设置 → 隐私与安全性」中对 TypePilot 选择「仍要打开」。若校验值不符、文件损坏或系统报告恶意软件，请停止安装。
+
+</details>
+
+## Windows
+
+### 安装与登录自启
+
+安装前请展开上方「安装校验与自签证书放行说明」核对 SHA-256。
 
 1. 双击 `TypePilot-win-Setup.exe`。
 2. 如需登录自启，勾选中间的「登录 Windows 时自动在后台启动」。首次安装默认关闭。第一项控制桌面快捷方式，第三项控制安装后是否打开设置。
@@ -55,13 +82,7 @@ Chrome 分区属于实验功能。Chrome 位于前台时，TypePilot 通过 Wind
 
 ## macOS
 
-社区版使用自签证书，未经 Apple 公证。请先核对发布页的 SHA-256 校验值。若在使用预览版，先从菜单栏退出。打开安装包，将 TypePilot 拖进「应用程序」，推出磁盘映像后再启动。
-
-若 macOS 提示无法验证开发者，请先阅读 [Apple 的说明](https://support.apple.com/zh-cn/102445)。确认来源可信后，可在「系统设置 → 隐私与安全性」中对 TypePilot 选择「仍要打开」。若校验值不符、文件损坏或系统报告恶意软件，请停止安装。
-
-![macOS 上的 TypePilot 应用规则，可为 Chrome 地址栏和网页分别设置输入源](docs/images/typepilot.png)
-
-截图使用演示数据。首次打开 `TypePilot.app` 时会显示设置面板。
+安装前请展开上方「安装校验与自签证书放行说明」核对 SHA-256 与自签放行步骤。若在使用预览版，先从菜单栏退出。打开安装包，将 TypePilot 拖进「应用程序」，推出磁盘映像后再启动。
 
 Chrome 的地址栏和网页是可选的实验功能。把区域改回「跟随应用」可单独取消。两个区域都选第一项「跟随应用」后，TypePilot 不再查询 Chrome 控件。首次启用需要为主应用授予辅助功能权限，授权状态可在左侧「设置」或菜单栏查看，并在「设置」里一键打开系统设置。未授权时按应用处理。已授权但无法确认区域时保持当前输入源。
 
