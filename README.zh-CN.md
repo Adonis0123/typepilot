@@ -135,7 +135,7 @@ platforms/windows/build-windows.sh all
 
 脚本会检查格式，运行测试和 Clippy，生成未签名的安装包 `platforms/windows/build/releases/TypePilot-win-Setup.exe` 和 SHA-256 校验文件。WSL2 还会运行 Windows 原生测试，其他系统只编译这些测试。如需从 WSL2 为当前 Windows 账号安装这份本地构建，可运行 `platforms/windows/install-local.sh --skip-build`。
 
-本地构建默认无签名。发布者可使用 Python 3.11 及以上、OpenSSL 和 osslsigncode 运行 `platforms/windows/build-windows.sh release`。`TYPEPILOT_SIGN_DIR` 指向仓库外的私有目录。签名材料和密钥要求见 [Windows 架构](docs/architecture/2026-12-17-windows.md)。
+本地构建默认无签名。发布者可使用 Python 3.11 及以上、OpenSSL 和 osslsigncode 运行 `platforms/windows/build-windows.sh release`。`TYPEPILOT_SIGN_DIR` 指向仓库外的私有目录。签名材料和密钥要求见 [Windows 发布](docs/release.md#windows-发布)。
 
 本地安装脚本在复制到「下载」目录前后各校验一次，保留已有下载文件，随后在后台启动常驻程序。静默安装用 `--silent`。可选 `--background`（后台启动）、`--no-launch`（暂不启动）、`--desktop-shortcut` / `--no-desktop-shortcut`（桌面快捷方式）及 `--autostart` / `--no-autostart`（登录启动）。卸载用 `--uninstall`。仅在确认清除规则与统计时加 `--remove-data`。
 
@@ -148,9 +148,9 @@ scripts/verify.sh
 scripts/package.sh
 ```
 
-构建结果为 `target/TypePilot.app` 和 `target/TypePilot-macOS.zip`。本地构建默认使用临时签名，应用标识带 `.adhoc`。也可以通过 `TYPEPILOT_SIGN_IDENTITY` 指定固定本地签名身份。两种构建都不包含更新组件。社区版请参阅[发布前检查](docs/acceptance.md#社区版发布前检查)。
+构建结果为 `target/TypePilot.app` 和 `target/TypePilot-macOS.zip`。本地构建默认使用临时签名，应用标识带 `.adhoc`。也可以通过 `TYPEPILOT_SIGN_IDENTITY` 指定固定本地签名身份。两种构建都不包含更新组件。社区版请参阅[发布前检查](docs/release.md#社区版发布前检查)。
 
-默认检查用模拟传输和控件数据验证焦点保护与区域识别，不会向前台发键。真实键入、Chrome 和 Windows 的实验步骤见[验收记录](docs/acceptance.md)。
+默认检查用模拟传输和控件数据验证焦点保护与区域识别，不会向前台发键。真实键入、Chrome 和 Windows 的实验步骤见[发布与验收](docs/release.md)。
 
 开发时可用 `scripts/agy` 启动当前项目的 Gemini 4 Carbon High。它只为本次命令选择模型。输入源切换不依赖 AI 或网络。更新检查和下载会访问 GitHub。
 
@@ -164,8 +164,7 @@ macOS 使用系统的应用偏好设置。Windows 在数据目录的 `updates` �
 
 ## 设计与来源
 
-- [术语](GLOSSARY.md) · [方案](docs/spec.md) · [跨平台架构](docs/architecture/2026-12-16-cross-platform.md) · [Windows 安装与切换](docs/architecture/2026-12-17-windows.md) · [macOS 运行路径](docs/architecture/2026-12-15-macos.md) · [自动更新](docs/architecture/2026-12-16-updates.md) · [决策](docs/adr/)
-- [如何判断切换生效](docs/research/2026-12-15-acceptance-design.md) · [原始调研](docs/research/2026-12-15-findings.md)
+- [发布与验收](docs/release.md)
 - 项目采用 [GPL-3.0-only](LICENSE)。前台切换使用 [MacIMEKitC](https://github.com/harukawu/MacIMEKit)，保留 [MIT 许可](platforms/macos/vendor/MacIMEKitC/LICENSE)和[修改说明](platforms/macos/vendor/MacIMEKitC/README.md)。
 - [Sparkle](https://github.com/sparkle-project/Sparkle) 的许可文件随发行版提供。Rust 依赖的署名见[第三方声明](platforms/macos/Resources/ThirdPartyNotices.txt)。
 - [Windows 第三方声明](platforms/windows/assets/ThirdPartyNotices.txt)

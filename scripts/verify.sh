@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 unset MACOS_APP_SPARKLE_PUBLIC_KEY TYPEPILOT_SPARKLE_PUBLIC_KEY
+python3 scripts/check-guardrails.py
 cargo fmt --all -- --check
 cargo test --locked --workspace --release
 cargo clippy --locked --workspace --all-targets --release --no-deps -- -D warnings

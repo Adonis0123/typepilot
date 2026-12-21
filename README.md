@@ -133,7 +133,7 @@ platforms/windows/build-windows.sh all
 
 The script checks formatting, runs tests and Clippy, and creates an unsigned installer at `platforms/windows/build/releases/TypePilot-win-Setup.exe` with a SHA-256 file. WSL2 also runs the Windows test executables. Other hosts only cross-compile them. To install this local build for the current Windows account from WSL2, run `platforms/windows/install-local.sh --skip-build`.
 
-Local builds are unsigned by default. For a community release, use Python 3.11+, OpenSSL and osslsigncode with `platforms/windows/build-windows.sh release`. Set `TYPEPILOT_SIGN_DIR` to a private directory outside the repository. See the [Windows architecture](docs/architecture/2026-12-17-windows.md) for key requirements.
+Local builds are unsigned by default. For a community release, use Python 3.11+, OpenSSL and osslsigncode with `platforms/windows/build-windows.sh release`. Set `TYPEPILOT_SIGN_DIR` to a private directory outside the repository. See [Windows release](docs/release.md#windows-%E5%8F%91%E5%B8%83) for key requirements.
 
 The optional local install script checks the package before and after copying it to Downloads, preserves existing downloads and starts the resident in the background. For silent setup, use `--silent`. Optional flags include `--background`, `--no-launch`, `--desktop-shortcut` / `--no-desktop-shortcut` and `--autostart` / `--no-autostart`. Use `--uninstall` to remove the app. Add `--remove-data` only when you want to delete saved rules and statistics.
 
@@ -146,9 +146,9 @@ scripts/verify.sh
 scripts/package.sh
 ```
 
-The local build creates `target/TypePilot.app` and `target/TypePilot-macOS.zip`. By default the ad-hoc bundle IDs end in `.adhoc`. Set `TYPEPILOT_SIGN_IDENTITY` for a fixed local signing identity. Both local builds omit Sparkle. See [community release checks](docs/acceptance.md#%E7%A4%BE%E5%8C%BA%E7%89%88%E5%8F%91%E5%B8%83%E5%89%8D%E6%A3%80%E6%9F%A5) for the distribution build.
+The local build creates `target/TypePilot.app` and `target/TypePilot-macOS.zip`. By default the ad-hoc bundle IDs end in `.adhoc`. Set `TYPEPILOT_SIGN_IDENTITY` for a fixed local signing identity. Both local builds omit Sparkle. See [community release checks](docs/release.md#%E7%A4%BE%E5%8C%BA%E7%89%88%E5%8F%91%E5%B8%83%E5%89%8D%E6%A3%80%E6%9F%A5) for the distribution build.
 
-The offline checks use synthetic transports and control hierarchies. They never send keys to another app. See the [test record](docs/acceptance.md) for real typing, Chrome and Windows probes. The optional `scripts/agy` launcher selects Gemini 4 Carbon High for one development session. Switching works offline without AI. Update requests contact GitHub.
+The offline checks use synthetic transports and control hierarchies. They never send keys to another app. See the [release and acceptance guide](docs/release.md) for real typing, Chrome and Windows probes. The optional `scripts/agy` launcher selects Gemini 4 Carbon High for one development session. Switching works offline without AI. Update requests contact GitHub.
 
 ## Local data
 
@@ -158,8 +158,7 @@ macOS uses app defaults. Windows keeps the update preference, check time, verifi
 
 ## Design and credits
 
-- [Glossary](GLOSSARY.md) · [Specification](docs/spec.md) · [Cross-platform architecture](docs/architecture/2026-12-16-cross-platform.md) · [Windows runtime](docs/architecture/2026-12-17-windows.md) · [macOS runtime](docs/architecture/2026-12-15-macos.md) · [Updates](docs/architecture/2026-12-16-updates.md) · [Decisions](docs/adr/)
-- [First-character verification](docs/research/2026-12-15-acceptance-design.md) · [Original research](docs/research/2026-12-15-findings.md)
+- [Release and acceptance guide](docs/release.md)
 - TypePilot uses [GPL-3.0-only](LICENSE). Foreground switching incorporates [MacIMEKitC](https://github.com/harukawu/MacIMEKit) under its [MIT license](platforms/macos/vendor/MacIMEKitC/LICENSE). See [local modifications](platforms/macos/vendor/MacIMEKitC/README.md).
 - Community builds include the [Sparkle](https://github.com/sparkle-project/Sparkle) license. See also the [Rust dependency notices](platforms/macos/Resources/ThirdPartyNotices.txt).
 - [Windows third-party notices](platforms/windows/assets/ThirdPartyNotices.txt)
