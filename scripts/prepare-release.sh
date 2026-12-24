@@ -4,6 +4,7 @@ set -euo pipefail
 
 caller_pwd=$(pwd)
 cd "$(dirname "$0")/.."
+repo_root_real=$(pwd -P)
 
 usage() {
   cat <<'EOF'
@@ -16,8 +17,9 @@ Options:
   --publish <file>   Merge non-empty Markdown notes (keep outside the repo) and
                      publish via macos-release.py publish-community.
   --title <text>     Optional release title suffix (requires --publish).
-  --dry-run          Run local verification and print the publish plan without
-                     remote writes (requires --publish).
+  --dry-run          Run local build/packaging and read-only GitHub continuity
+                     checks, then print the publish plan without creating,
+                     uploading, or publishing any release (requires --publish).
   -h, --help         Show this help message.
 EOF
 }
@@ -31,7 +33,19 @@ resolve_caller_path() {
   fi
 }
 
+require_clean_worktree() {
+  local phase_msg=$1
+  local status_out
+  status_out=$(git status --porcelain --untracked-files=normal)
+  if [[ -n "$status_out" ]]; then
+    echo "$phase_msg" >&2
+    exit 1
+  fi
+}
+
 dry_run=0
+has_publish=0
+has_title=0
 publish_notes=""
 release_title=""
 extra_assets=()
@@ -47,39 +61,73 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --publish)
+      if [[ "$has_publish" -eq 1 ]]; then
+        echo "Duplicate --publish option." >&2
+        usage >&2
+        exit 64
+      fi
       if [[ $# -lt 2 || -z "$2" ]]; then
         echo "Missing value for --publish." >&2
         usage >&2
         exit 64
       fi
+      if [[ "$2" == -* ]]; then
+        echo "Invalid value for --publish: '$2' starts with '-'. Use --publish=<path> or ./<file> if the filename starts with '-'." >&2
+        usage >&2
+        exit 64
+      fi
+      has_publish=1
       publish_notes=$2
       shift 2
       ;;
     --publish=*)
+      if [[ "$has_publish" -eq 1 ]]; then
+        echo "Duplicate --publish option." >&2
+        usage >&2
+        exit 64
+      fi
       publish_notes=${1#--publish=}
       if [[ -z "$publish_notes" ]]; then
         echo "Missing value for --publish." >&2
         usage >&2
         exit 64
       fi
+      has_publish=1
       shift
       ;;
     --title)
+      if [[ "$has_title" -eq 1 ]]; then
+        echo "Duplicate --title option." >&2
+        usage >&2
+        exit 64
+      fi
       if [[ $# -lt 2 || -z "$2" ]]; then
         echo "Missing value for --title." >&2
         usage >&2
         exit 64
       fi
+      if [[ "$2" == -* ]]; then
+        echo "Invalid value for --title: '$2' starts with '-'. Use --title=<text> if the title starts with '-'." >&2
+        usage >&2
+        exit 64
+      fi
+      has_title=1
       release_title=$2
       shift 2
       ;;
     --title=*)
+      if [[ "$has_title" -eq 1 ]]; then
+        echo "Duplicate --title option." >&2
+        usage >&2
+        exit 64
+      fi
       release_title=${1#--title=}
       if [[ -z "$release_title" ]]; then
         echo "Missing value for --title." >&2
         usage >&2
         exit 64
       fi
+      has_title=1
       shift
       ;;
     --)
@@ -104,13 +152,13 @@ done
 notes_path=""
 resolved_extra_assets=()
 
-if [[ -z "$publish_notes" ]]; then
+if [[ "$has_publish" -eq 0 ]]; then
   if [[ "$dry_run" -eq 1 ]]; then
     echo "--dry-run requires --publish <file>." >&2
     usage >&2
     exit 64
   fi
-  if [[ -n "$release_title" ]]; then
+  if [[ "$has_title" -eq 1 ]]; then
     echo "--title requires --publish <file>." >&2
     usage >&2
     exit 64
@@ -126,6 +174,20 @@ else
     echo "Release notes file not found or not readable: $publish_notes" >&2
     exit 1
   fi
+  notes_dir_real=$(cd "$(dirname "$notes_path")" && pwd -P)
+  notes_real=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$notes_path")
+  case "$notes_dir_real/" in
+    "$repo_root_real/"*)
+      echo "Keep --publish notes outside the repository (e.g. /tmp/whats-new.md)." >&2
+      exit 1
+      ;;
+  esac
+  case "$notes_real/" in
+    "$repo_root_real/"*)
+      echo "Keep --publish notes outside the repository (e.g. /tmp/whats-new.md)." >&2
+      exit 1
+      ;;
+  esac
   if [[ ! -s "$notes_path" ]] || ! grep -q '[^[:space:]]' "$notes_path"; then
     echo "Release notes file is empty: $publish_notes" >&2
     exit 1
@@ -145,10 +207,7 @@ else
   done
 fi
 
-if [[ -n "$(git status --porcelain)" ]]; then
-  echo "Working tree has local changes. Commit or remove them first so the release matches one commit (keep --publish notes outside the repository, e.g. /tmp/whats-new.md)." >&2
-  exit 1
-fi
+require_clean_worktree "Working tree has local changes. Commit or remove them first so the release matches one commit (keep --publish notes outside the repository, e.g. /tmp/whats-new.md)."
 commit=$(git rev-parse HEAD)
 
 : "${MACOS_APP_KIT:?Set MACOS_APP_KIT to a trusted macos-app-kit checkout}"
@@ -156,10 +215,16 @@ commit=$(git rev-parse HEAD)
 dev="$MACOS_APP_KIT/skills/macos-app-dev/scripts/macos-dev.py"
 release="$MACOS_APP_KIT/skills/macos-app-release/scripts/macos-release.py"
 [[ -f "$dev" && -f "$release" ]] || { echo "Both macos-app-kit skills are required." >&2; exit 1; }
+if [[ "$has_publish" -eq 1 ]]; then
+  if ! python3 "$release" publish-community --help >/dev/null 2>&1; then
+    echo "MACOS_APP_KIT at $MACOS_APP_KIT does not support 'publish-community'. Update MACOS_APP_KIT before using --publish." >&2
+    exit 1
+  fi
+fi
 [[ ! -L "$TYPEPILOT_SIGNING_DIR" && -d "$TYPEPILOT_SIGNING_DIR" ]] || exit 1
 keys=$(cd "$TYPEPILOT_SIGNING_DIR" && pwd -P)
 case "$keys/" in
-  "$(pwd -P)/"*) echo "Keep signing material outside the repository." >&2; exit 1 ;;
+  "$repo_root_real/"*) echo "Keep signing material outside the repository." >&2; exit 1 ;;
 esac
 for item in "$keys" "$keys/typepilot.crt" "$keys/sparkle-public.txt" "$keys/sparkle-private.key"; do
   if [[ -L "$item" || ! -O "$item" || $(stat -f '%Lp' "$item") != ?00 ]]; then
@@ -176,31 +241,63 @@ version=${version##*[#@]}
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid Cargo version" >&2; exit 1; }
 release_repo=Adonis0123/typepilot
 
-if [[ -n "$publish_notes" && "$dry_run" -eq 0 ]]; then
-  origin_ls=$(git ls-remote origin HEAD)
-  origin_head=$(printf '%s\n' "$origin_ls" | awk 'NR==1 {print $1}')
-  if [[ -z "$origin_head" || "$origin_head" != "$commit" ]]; then
-    origin_head_short=${origin_head:0:12}
-    echo "Local HEAD (${commit:0:12}) does not match origin default branch HEAD (${origin_head_short:-missing}). Push this commit first." >&2
+if [[ "$has_publish" -eq 1 && "$dry_run" -eq 0 ]]; then
+  default_branch=$(gh api "repos/$release_repo" --jq '.default_branch')
+  if [[ -z "$default_branch" ]]; then
+    echo "Could not determine default branch for $release_repo." >&2
     exit 1
   fi
-  gh_err=""
-  if gh_err=$(gh release view "v$version" --repo "$release_repo" 2>&1 >/dev/null); then
+  remote_head=$(gh api "repos/$release_repo/git/ref/heads/$default_branch" --jq '.object.sha')
+  if [[ ! "$remote_head" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "Could not resolve default branch '$default_branch' HEAD SHA for $release_repo." >&2
+    exit 1
+  fi
+  if [[ "$remote_head" != "$commit" ]]; then
+    echo "Local HEAD (${commit:0:12}) does not match $release_repo ($default_branch) HEAD (${remote_head:0:12}). Push this commit first." >&2
+    exit 1
+  fi
+
+  tag_out=""
+  set +e
+  tag_out=$(gh api "repos/$release_repo/git/ref/tags/v$version" 2>&1)
+  tag_rc=$?
+  set -e
+  if [[ "$tag_rc" -eq 0 ]]; then
+    echo "Tag v$version already exists in $release_repo." >&2
+    exit 1
+  fi
+  case "$tag_out" in
+    *"Not Found (HTTP 404)"*|*'"status": "404"'*|*'"status":"404"'*)
+      ;;
+    *)
+      echo "Could not check whether tag v$version already exists in $release_repo: $tag_out" >&2
+      exit 1
+      ;;
+  esac
+
+  gh_out=""
+  set +e
+  gh_out=$(gh release view "v$version" --repo "$release_repo" 2>&1)
+  gh_rc=$?
+  set -e
+  if [[ "$gh_rc" -eq 0 ]]; then
     echo "A release or draft for v$version already exists in $release_repo." >&2
     exit 1
-  else
-    case "$(printf '%s' "$gh_err" | tr '[:upper:]' '[:lower:]')" in
-      *"not found"*) ;;
-      *)
-        echo "Could not check whether release v$version already exists in $release_repo: $gh_err" >&2
-        exit 1
-        ;;
-    esac
   fi
+  gh_out_lower=$(printf '%s' "$gh_out" | tr '[:upper:]' '[:lower:]')
+  case "$gh_out_lower" in
+    *"release not found"*)
+      ;;
+    *)
+      echo "Could not check whether release v$version already exists in $release_repo: $gh_out" >&2
+      exit 1
+      ;;
+  esac
 fi
 
-# Run local checks before exporting signing and Sparkle environment variables.
-scripts/verify.sh
+[[ ! -L target ]] || { echo "Refusing symlinked target directory." >&2; exit 1; }
+# Run local checks against the repo target directory before exporting signing and Sparkle variables.
+CARGO_TARGET_DIR="$PWD/target" scripts/verify.sh
 
 export MACOS_APP_RELEASE_REPOSITORY="$release_repo"
 export MACOS_APP_NOTARIZE=0 MACOS_APP_ARCHS=arm64 MACOSX_DEPLOYMENT_TARGET=14.0
@@ -229,25 +326,22 @@ if [[ "$post_commit" != "$commit" ]]; then
   echo "HEAD changed during release build ($commit -> $post_commit)." >&2
   exit 1
 fi
-if [[ -n "$(git status --porcelain)" ]]; then
-  echo "Working tree became dirty during release build." >&2
-  exit 1
-fi
+require_clean_worktree "Working tree became dirty during release build."
 
-if [[ -z "$publish_notes" ]]; then
+if [[ "$has_publish" -eq 0 ]]; then
   echo "Local release artifacts for v$version are staged under build/. Nothing was tagged, uploaded, or published."
   exit 0
 fi
 
 publish_cmd=(
   python3 "$release" --repo . publish-community "v$version"
-  --notes-file "$notes_path"
+  "--notes-file=$notes_path"
 )
-if [[ -n "$release_title" ]]; then
-  publish_cmd+=(--title "$release_title")
+if [[ "$has_title" -eq 1 ]]; then
+  publish_cmd+=("--title=$release_title")
 fi
 for asset_path in ${resolved_extra_assets[@]+"${resolved_extra_assets[@]}"}; do
-  publish_cmd+=(--extra-asset "$asset_path")
+  publish_cmd+=("--extra-asset=$asset_path")
 done
 if [[ "$dry_run" -eq 1 ]]; then
   publish_cmd+=(--dry-run)
