@@ -44,8 +44,27 @@ zig cc -target x86_64-windows-gnu -O2 -s -Wall -Wextra -Werror \
 
 1. 准备两个独立身份。应用用长期自签证书，更新用 Ed25519。只在仓库外保存签名材料并离线备份。导入应用证书由本人完成。首次发行后不要随意改变应用标识、证书、公钥或更新地址。
 2. 将 `MACOS_APP_KIT` 指向受信任的工具仓库。将 `TYPEPILOT_SIGNING_DIR` 指向仅限本人访问的目录，包含 `typepilot.crt`、`sparkle-public.txt` 和 `sparkle-private.key`。后两项分别是 32 字节 Ed25519 公钥和种子的 Base64 表示。签名流程通过标准输入传入种子。
-3. 运行 `scripts/verify.sh` 和 `scripts/prepare-release.sh`。后一条命令先运行 `diagnose --strict`，再用 Cargo 版本号构建 Apple 芯片版本。工具核对主程序与面板的版本、更新开关和库验证例外，然后打包、验签并检查 GitHub 历史记录。命令不会提交、推送、打标签或发布。
+3. 运行 `scripts/prepare-release.sh`。脚本会先校验工作树干净并运行 `scripts/verify.sh`，再执行 `diagnose --strict`，用 Cargo 版本号构建 Apple 芯片版本，核对主程序与面板的版本、更新开关和库验证例外，然后打包、验签并检查 GitHub 历史记录。无参运行只输出到本地 `build/`，不会提交、推送、打标签或发布。
 4. 发布前核对 `build/` 中的 DMG、版本 ZIP、`appcast.xml`、校验值和双语说明。确认待发布源码和安装包来自同一份代码。公开升级地址固定为 `https://github.com/Adonis0123/typepilot/releases/latest/download/appcast.xml`。
+
+### macOS 社区版打包与一键发布
+
+仅本地打包（不打标签、不上传、不发布）：
+
+```sh
+scripts/prepare-release.sh
+```
+
+单命令打包并发布社区版：
+
+```sh
+scripts/prepare-release.sh --publish /tmp/whats-new.md --title "简短标题"
+```
+
+- `--publish` 指定的更新说明文件须为非空 Markdown，并放在仓库之外（例如 `/tmp/whats-new.md`），避免触发干净工作树检查。
+- 传 `--publish` 且未传 `--dry-run` 时，脚本在编译前先校验当前 `HEAD` 已推送到 `origin` 默认分支且 `Adonis0123/typepilot` 尚无同名发布或草稿；打包后再次确认 `HEAD` 与工作树未变动，再调用 `macos-release.py publish-community` 合并说明、以草稿上传全部资产、核对 GitHub 返回的 SHA-256 摘要，全部一致后再切为公开和 `latest`。
+- 可附加 `--dry-run` 只跑本机校验并打印发布计划（不执行远端写入），末尾可追加额外附件路径（如独立校验文件或补丁）。
+- 本机跑通 `scripts/verify.sh` 与打包校验后可直接发布，不必等待 GitHub Actions macOS 托管构建机排队；若后续发现真实缺陷，再发更高版本号修复。
 
 `scripts/prepare-macos.py` 只接受与上游 Swift 包描述中 SHA-256 一致的 Sparkle 压缩包。更新 Rust 依赖后，重新用 cargo-about 0.9.3 按 Apple Silicon 工作区生成依赖清单，排除测试与构建依赖。校对缺少原文的上游项目后更新 `platforms/macos/Resources/ThirdPartyNotices.txt`。
 
