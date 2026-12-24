@@ -43,6 +43,37 @@ require_clean_worktree() {
   fi
 }
 
+reject_path_inside_repo() {
+  local target_path=$1
+  local err_msg=$2
+  local rc=0
+  set +e
+  python3 - "$repo_root_real" "$target_path" <<'PY'
+import os
+import sys
+from pathlib import Path
+
+try:
+    repo = Path(sys.argv[1]).resolve(strict=True)
+    raw = Path(os.path.abspath(sys.argv[2]))
+    resolved = raw.resolve(strict=True)
+    for candidate in (raw, *raw.parents, resolved, *resolved.parents):
+        if candidate.samefile(repo):
+            sys.exit(2)
+except (OSError, RuntimeError):
+    sys.exit(3)
+PY
+  rc=$?
+  set -e
+  if [[ "$rc" -eq 2 ]]; then
+    echo "$err_msg" >&2
+    exit 1
+  elif [[ "$rc" -ne 0 ]]; then
+    echo "Could not verify path is outside the repository: $target_path" >&2
+    exit 1
+  fi
+}
+
 dry_run=0
 has_publish=0
 has_title=0
@@ -174,20 +205,7 @@ else
     echo "Release notes file not found or not readable: $publish_notes" >&2
     exit 1
   fi
-  notes_dir_real=$(cd "$(dirname "$notes_path")" && pwd -P)
-  notes_real=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$notes_path")
-  case "$notes_dir_real/" in
-    "$repo_root_real/"*)
-      echo "Keep --publish notes outside the repository (e.g. /tmp/whats-new.md)." >&2
-      exit 1
-      ;;
-  esac
-  case "$notes_real/" in
-    "$repo_root_real/"*)
-      echo "Keep --publish notes outside the repository (e.g. /tmp/whats-new.md)." >&2
-      exit 1
-      ;;
-  esac
+  reject_path_inside_repo "$notes_path" "Keep --publish notes outside the repository (e.g. /tmp/whats-new.md)."
   if [[ ! -s "$notes_path" ]] || ! grep -q '[^[:space:]]' "$notes_path"; then
     echo "Release notes file is empty: $publish_notes" >&2
     exit 1
@@ -207,6 +225,12 @@ else
   done
 fi
 
+if [[ -n "${GH_HOST:-}" && "$GH_HOST" != "github.com" ]]; then
+  echo "Unsupported GH_HOST '$GH_HOST'. Release checks and uploads must target github.com." >&2
+  exit 1
+fi
+export GH_HOST=github.com
+
 require_clean_worktree "Working tree has local changes. Commit or remove them first so the release matches one commit (keep --publish notes outside the repository, e.g. /tmp/whats-new.md)."
 commit=$(git rev-parse HEAD)
 
@@ -223,9 +247,7 @@ if [[ "$has_publish" -eq 1 ]]; then
 fi
 [[ ! -L "$TYPEPILOT_SIGNING_DIR" && -d "$TYPEPILOT_SIGNING_DIR" ]] || exit 1
 keys=$(cd "$TYPEPILOT_SIGNING_DIR" && pwd -P)
-case "$keys/" in
-  "$repo_root_real/"*) echo "Keep signing material outside the repository." >&2; exit 1 ;;
-esac
+reject_path_inside_repo "$keys" "Keep signing material outside the repository."
 for item in "$keys" "$keys/typepilot.crt" "$keys/sparkle-public.txt" "$keys/sparkle-private.key"; do
   if [[ -L "$item" || ! -O "$item" || $(stat -f '%Lp' "$item") != ?00 ]]; then
     echo "Expected owner-only signing files and directory." >&2
@@ -257,23 +279,23 @@ if [[ "$has_publish" -eq 1 && "$dry_run" -eq 0 ]]; then
     exit 1
   fi
 
+  tag_err_file=$(mktemp "${TMPDIR:-/tmp}/typepilot-gh-err.XXXXXX")
   tag_out=""
   set +e
-  tag_out=$(gh api "repos/$release_repo/git/ref/tags/v$version" 2>&1)
+  tag_out=$(gh api --include --silent "repos/$release_repo/git/ref/tags/v$version" 2>"$tag_err_file")
   tag_rc=$?
   set -e
+  tag_err=$(cat "$tag_err_file")
+  rm -f "$tag_err_file"
   if [[ "$tag_rc" -eq 0 ]]; then
     echo "Tag v$version already exists in $release_repo." >&2
     exit 1
   fi
-  case "$tag_out" in
-    *"Not Found (HTTP 404)"*|*'"status": "404"'*|*'"status":"404"'*)
-      ;;
-    *)
-      echo "Could not check whether tag v$version already exists in $release_repo: $tag_out" >&2
-      exit 1
-      ;;
-  esac
+  tag_status_line=$(printf '%s\n' "$tag_out" | awk 'NR==1 {sub(/\r$/, ""); print}')
+  if [[ "$tag_rc" -ne 1 || ! "$tag_status_line" =~ ^HTTP/[0-9]+(\.[0-9]+)?[[:space:]]+404([[:space:]]|$) ]]; then
+    echo "Could not check whether tag v$version already exists in $release_repo (exit $tag_rc): ${tag_err:-$tag_status_line}" >&2
+    exit 1
+  fi
 
   gh_out=""
   set +e
@@ -284,15 +306,11 @@ if [[ "$has_publish" -eq 1 && "$dry_run" -eq 0 ]]; then
     echo "A release or draft for v$version already exists in $release_repo." >&2
     exit 1
   fi
-  gh_out_lower=$(printf '%s' "$gh_out" | tr '[:upper:]' '[:lower:]')
-  case "$gh_out_lower" in
-    *"release not found"*)
-      ;;
-    *)
-      echo "Could not check whether release v$version already exists in $release_repo: $gh_out" >&2
-      exit 1
-      ;;
-  esac
+  gh_diag=$(printf '%s' "$gh_out" | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+  if [[ "$gh_rc" -ne 1 || "$gh_diag" != "release not found" ]]; then
+    echo "Could not check whether release v$version already exists in $release_repo (exit $gh_rc): $gh_out" >&2
+    exit 1
+  fi
 fi
 
 [[ ! -L target ]] || { echo "Refusing symlinked target directory." >&2; exit 1; }
