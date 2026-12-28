@@ -4,9 +4,9 @@
 
 **Per-app input source switcher for Windows 11 and macOS. Use English in Chrome’s address bar and Chinese on web pages, with no browser extension.**
 
-![TypePilot on macOS showing separate Chrome address bar and web page rules](docs/images/typepilot.png)
+![Typing English in Chrome’s address bar, then Chinese in a web page field, with TypePilot switching the input source](docs/images/demo.gif)
 
-The screenshot uses sample data. Open `TypePilot.app` to see settings on first launch.
+Real macOS screen capture with Chinese captions. The address bar is set to ABC and the page uses Pinyin. No input source switch key was pressed.
 
 - **Native Rust core, minimal overhead**: The resident process runs without a UI framework (~1.4 MiB private working set on Windows, ~15 MB on macOS, zero polling, 0% idle CPU). Closing the settings window frees the UI process memory.
 - **Chrome address bar vs. web pages**: Uses native accessibility / UI Automation on demand. No browser extension is required, and it never enables Chrome’s full web DOM accessibility tree.
@@ -101,6 +101,10 @@ Community builds use [Sparkle](https://github.com/sparkle-project/Sparkle) with 
 Ad-hoc previews have no update subscription.
 
 ## App rules and statistics
+
+![TypePilot on macOS showing separate Chrome address bar and web page rules](docs/images/typepilot.png)
+
+The screenshot uses sample data. Open `TypePilot.app` to see settings on first launch.
 
 1. On Windows, click the TypePilot tray icon. On macOS, open the TypePilot menu in the menu bar and choose the item with the `⌘,` shortcut.
 2. Select the **grid icon** in the sidebar to open app rules. Use the menu next to an app to choose its input source. Microsoft Pinyin on Windows offers separate Chinese and English modes. Changes are saved immediately.

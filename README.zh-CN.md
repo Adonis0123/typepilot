@@ -4,9 +4,9 @@
 
 **按应用自动切换输入法，支持 Windows 11 与 macOS。无需浏览器扩展，就能让 Chrome 地址栏用英文、网页用中文。**
 
-![macOS 上的 TypePilot 应用规则，可为 Chrome 地址栏和网页分别设置输入源](docs/images/typepilot.png)
+![在 Chrome 地址栏打英文，再到网页输入框打中文，TypePilot 自动切换输入源](docs/images/demo.gif)
 
-截图使用演示数据。首次打开 `TypePilot.app` 时会显示设置面板。
+macOS 真实录屏。地址栏指定 ABC，网页使用拼音，全程没有按输入法切换键。
 
 - **双端原生，Rust 编写**：常驻核心不带界面框架，Windows 空闲仅占约 1.4 MB 内存，macOS 约 15 MB，零轮询，空闲 CPU 0%。设置面板独立运行，关窗即释放内存。
 - **Chrome 地址栏与网页分区**：按需通过系统无障碍接口识别，不装浏览器扩展，也不开启 Chrome 完整网页无障碍树。
@@ -101,6 +101,10 @@ Chrome 的地址栏和网页是可选的实验功能。把区域改回「跟随�
 临时签名预览包不订阅更新。
 
 ## 应用规则与统计
+
+![macOS 上的 TypePilot 应用规则，可为 Chrome 地址栏和网页分别设置输入源](docs/images/typepilot.png)
+
+截图使用演示数据。首次打开 `TypePilot.app` 时会显示设置面板。
 
 1. 在 Windows 上，单击托盘里的 TypePilot 图标。在 macOS 上，点菜单栏的键盘图标，选择标有 `⌘,` 的「打开 TypePilot…」。
 2. 在「应用规则」中点应用右侧的输入源。Windows 上的微软拼音可选「中文」或「英文」。选定后自动保存。
