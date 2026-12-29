@@ -38,9 +38,20 @@ Get-FileHash .\TypePilot-win-Setup.exe
 
 #### macOS 校验与放行
 
-社区版使用自签证书，未经 Apple 公证。请先核对[发布页](https://github.com/Adonis0123/typepilot/releases/latest)的 SHA-256 校验值（DMG 内附 `Help 安装帮助.html` 可离线核对）。
+社区版使用自签证书，未经 Apple 公证。安装包（`TypePilot.dmg`）本身不签名，仅对 `TypePilot.app` 自签；在 macOS 15 及以上版本，通常只需在首次启动应用时手动放行一次。视系统版本而定，安装包也可能被拦截。
 
-若 macOS 提示无法验证开发者，请先阅读 [Apple 的说明](https://support.apple.com/zh-cn/102445)。确认来源可信后，可在「系统设置 → 隐私与安全性」中对 TypePilot 选择「仍要打开」。若校验值不符、文件损坏或系统报告恶意软件，请停止安装。
+请用 **Safari 或 Chrome** 从[发布页](https://github.com/Adonis0123/typepilot/releases/latest)直接下载 `TypePilot.dmg`。不要在 Mac App Store 版飞书、微信等沙盒聊天应用内保存安装包：沙盒若给文件加上 `0x0004` 隔离标记，即使点了「仍要打开」仍可能报 `-10810` 或 `Operation not permitted`。遇到这种情况，请改用浏览器重新下载。
+
+打开前，在终端运行以下命令，并与[发布页](https://github.com/Adonis0123/typepilot/releases/latest) `SHA256SUMS.txt` 中该安装包的 SHA-256 逐位比对（DMG 内附 `Help 安装帮助.html` 可查看离线帮助）：
+
+```sh
+shasum -a 256 "$HOME/Downloads/TypePilot.dmg"
+```
+
+若校验值不符、系统提示文件已损坏或含恶意软件，**请停止安装并删除文件**。
+
+1. 打开 `TypePilot.dmg`，将 `TypePilot.app` 拖进「应用程序」，再推出磁盘映像。
+2. 从「应用程序」启动 `TypePilot.app`。系统提示「无法验证」时，先点「完成」。确认来源可信且校验值一致后，打开「系统设置 → 隐私与安全性」，向下滚动到「安全性」，点 **TypePilot** 旁的「仍要打开」并确认。若系统连安装包也拦截，用同样的方法放行。参考 [Apple 官方说明](https://support.apple.com/zh-cn/102445)。
 
 </details>
 

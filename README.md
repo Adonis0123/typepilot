@@ -38,9 +38,20 @@ Compare the hash with the checksum file, ignoring letter case. Stop if they diff
 
 #### macOS
 
-The Community build is self-signed and has no Apple notarization. Verify `TypePilot.dmg` against the SHA-256 on the [release page](https://github.com/Adonis0123/typepilot/releases/latest) (an offline checker `Help 安装帮助.html` is bundled inside the disk image).
+The Community build is self-signed and not notarized by Apple. On macOS 15 and later, the disk image (`TypePilot.dmg`) is unsigned while `TypePilot.app` is self-signed, so you normally approve the app once at first launch. Depending on the macOS version, the disk image may be blocked too.
 
-If macOS cannot verify the developer, review [Apple’s guidance](https://support.apple.com/en-us/102445) before allowing this app in **System Settings → Privacy & Security**. Stop if the checksum differs or macOS reports damage or malware.
+Download `TypePilot.dmg` directly from the [release page](https://github.com/Adonis0123/typepilot/releases/latest) in **Safari or Chrome**. Avoid saving it in sandboxed Mac App Store versions of Feishu or WeChat: they may set quarantine flag `0x0004`, which can block opening with `-10810` or `Operation not permitted` even after **Open Anyway**. If that happens, download again in your browser.
+
+Before opening, verify `TypePilot.dmg` against `SHA256SUMS.txt` on the [release page](https://github.com/Adonis0123/typepilot/releases/latest) (an offline guide `Help 安装帮助.html` is bundled inside the disk image):
+
+```sh
+shasum -a 256 "$HOME/Downloads/TypePilot.dmg"
+```
+
+**Stop and delete the file** if the checksum differs or macOS reports damage or malware.
+
+1. Open `TypePilot.dmg`, drag `TypePilot.app` into **Applications**, and eject the disk image.
+2. Launch `TypePilot.app` from Applications. When macOS says it cannot verify the app, click **Done**. After confirming the source and checksum, open **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway** next to **TypePilot**, and confirm. If macOS blocks the disk image too, approve it the same way. See [Apple’s guidance](https://support.apple.com/en-us/102445).
 
 </details>
 
